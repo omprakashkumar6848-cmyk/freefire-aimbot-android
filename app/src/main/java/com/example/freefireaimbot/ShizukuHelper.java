@@ -209,12 +209,16 @@ public class ShizukuHelper {
                 }
             };
 
-    private final Shizuku.OnBinderReceivedListener binderReceivedListener =
+        private final Shizuku.OnBinderReceivedListener binderReceivedListener =
             new Shizuku.OnBinderReceivedListener() {
                 @Override
                 public void onBinderReceived() {
                     Log.d(TAG, "Shizuku binder received");
+                    isShizukuAvailable = true;
                     checkPermissions();
+                    if (callback != null) {
+                        callback.onShizukuReady();
+                    }
                 }
             };
 
