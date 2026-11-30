@@ -23,7 +23,7 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
     private boolean isOverlayVisible = false;
     private TextView statusText;
     private TextView fpsCounter;
-    
+
     private AimbotManager aimbotManager;
     private long lastFpsUpdate = 0;
     private int frameCount = 0;
@@ -32,21 +32,21 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
     public void onCreate() {
         super.onCreate();
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
-        
-        // Inicializar AimbotManager
+
+        // Initialize AimbotManager
         aimbotManager = AimbotManager.getInstance();
         aimbotManager.initialize(this, this);
-        
-        // Criar overlays
+
+        // Create overlays
         createOverlayView();
         createTargetOverlay();
     }
 
     private void createOverlayView() {
-        // Criar o layout do overlay
+        // Create overlay layout
         overlayView = LayoutInflater.from(this).inflate(R.layout.overlay_layout, null);
-        
-        // Configurar parâmetros da janela
+
+        // Configure window parameters
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.WRAP_CONTENT,
@@ -63,10 +63,10 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
         params.x = 100;
         params.y = 100;
 
-        // Configurar botões do overlay
+        // Configure overlay buttons
         setupOverlayButtons();
     }
-    
+
     private void createTargetOverlay() {
         targetOverlay = new TargetOverlay(this);
     }
@@ -82,10 +82,10 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
             // Toggle aimbot functionality
             boolean isActive = aimbotManager.toggleAimbot();
             updateStatus(isActive);
-            
+
             if (isActive) {
                 targetOverlay.show();
-                // Verificar se o modelo está disponível
+                // Verify if model is available
                 if (!ModelDownloader.isModelDownloaded(this)) {
                     downloadModel();
                 }
@@ -95,32 +95,32 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
         });
 
         settingsButton.setOnClickListener(v -> {
-            // Abrir configurações
+            // Open settings
             Intent intent = new Intent(this, SettingsActivity.class);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(intent);
         });
 
         recordButton.setOnClickListener(v -> {
-            // Toggle gravação de tela
+            // Toggle screen recording
             ScreenRecorder.getInstance().toggleRecording();
         });
     }
-    
+
     private void updateStatus(boolean isActive) {
         if (statusText != null) {
-            statusText.setText(isActive ? "Aimbot: ATIVO" : "Aimbot: INATIVO");
+            statusText.setText(isActive ? "Aimbot: ACTIVE" : "Aimbot: INACTIVE");
         }
     }
-    
+
     private void downloadModel() {
-        Toast.makeText(this, "Baixando modelo de IA...", Toast.LENGTH_SHORT).show();
-        
+        Toast.makeText(this, "Downloading AI model...", Toast.LENGTH_SHORT).show();
+
         ModelDownloader.downloadModel(this, new ModelDownloader.DownloadCallback() {
             @Override
             public void onDownloadStart() {
                 if (statusText != null) {
-                    statusText.setText("Baixando modelo...");
+                    statusText.setText("Downloading model...");
                 }
             }
 
@@ -134,19 +134,19 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
             @Override
             public void onDownloadComplete(String modelPath) {
                 if (statusText != null) {
-                    statusText.setText("Modelo carregado!");
+                    statusText.setText("Model loaded!");
                 }
-                Toast.makeText(OverlayService.this, "Modelo baixado com sucesso!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(OverlayService.this, "Model downloaded successfully!", Toast.LENGTH_SHORT).show();
             }
 
             @Override
             public void onDownloadError(String error) {
                 if (statusText != null) {
-                    statusText.setText("Erro no download");
+                    statusText.setText("Download error");
                 }
-                Toast.makeText(OverlayService.this, "Erro: " + error, Toast.LENGTH_LONG).show();
-                
-                // Criar modelo dummy para testes
+                Toast.makeText(OverlayService.this, "Error: " + error, Toast.LENGTH_LONG).show();
+
+                // Create dummy model for tests
                 ModelDownloader.createDummyModel(OverlayService.this);
             }
         });
@@ -165,7 +165,7 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
             windowManager.removeView(overlayView);
             isOverlayVisible = false;
         }
-        
+
         if (targetOverlay != null && targetOverlay.isShowing()) {
             targetOverlay.hide();
         }
@@ -181,7 +181,7 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
     public void onDestroy() {
         super.onDestroy();
         hideOverlay();
-        
+
         if (aimbotManager != null) {
             aimbotManager.cleanup();
         }
@@ -191,40 +191,39 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
     public IBinder onBind(Intent intent) {
         return null;
     }
-    
-    // Implementação do AimbotCallback
+
+    // AimbotCallback implementation
     @Override
     public void onTargetDetected(List<AimbotManager.DetectedObject> targets) {
-        // Atualizar overlay de alvos
+        // Update target overlay
         if (targetOverlay != null) {
             targetOverlay.updateTargets(targets);
         }
-        
-        // Atualizar contador de FPS
+
+        // Update FPS counter
         updateFpsCounter();
     }
-    
+
     @Override
     public void onError(String error) {
         if (statusText != null) {
-            statusText.setText("Erro: " + error);
+            statusText.setText("Error: " + error);
         }
-        Toast.makeText(this, "Erro no aimbot: " + error, Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "Aimbot error: " + error, Toast.LENGTH_SHORT).show();
     }
-    
+
     private void updateFpsCounter() {
         frameCount++;
         long currentTime = System.currentTimeMillis();
-        
-        if (currentTime - lastFpsUpdate >= 1000) { // Atualizar a cada segundo
+
+        if (currentTime - lastFpsUpdate >= 1000) { // Update every second
             int fps = frameCount;
             frameCount = 0;
             lastFpsUpdate = currentTime;
-            
+
             if (fpsCounter != null) {
                 fpsCounter.setText("FPS: " + fps);
             }
         }
     }
 }
-
