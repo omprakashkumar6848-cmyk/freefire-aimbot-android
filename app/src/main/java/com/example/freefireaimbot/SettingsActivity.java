@@ -174,7 +174,6 @@ public class SettingsActivity extends Activity implements
         showCrosshairCheckBox.setChecked(preferences.getBoolean("show_crosshair", true));
         audioEnabledCheckBox.setChecked(preferences.getBoolean("audio_enabled", true));
 
-        // Update status based on current state
         updatePermissionStatus();
     }
 
@@ -248,9 +247,15 @@ public class SettingsActivity extends Activity implements
 
         if (requestCode == SCREEN_CAPTURE_REQUEST_CODE) {
             if (resultCode == RESULT_OK) {
-                screenRecorder.setMediaProjection(resultCode, data);
-                updateStatus("Screen capture permission granted");
-                Toast.makeText(this, "You can now record the screen!", Toast.LENGTH_SHORT).show();
+                try {
+                    screenRecorder.setMediaProjection(resultCode, data);
+                    updateStatus("Screen capture permission granted");
+                    Toast.makeText(this, "Screen capture granted!", Toast.LENGTH_SHORT).show();
+                } catch (Exception e) {
+                    e.printStackTrace();
+                    updateStatus("Error: " + e.getMessage());
+                    Toast.makeText(this, "Error: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                }
             } else {
                 updateStatus("Screen capture permission denied");
                 Toast.makeText(this, "Permission required for recording", Toast.LENGTH_SHORT).show();
