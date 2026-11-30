@@ -13,7 +13,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Configurações do Aimbot"
+            android:text="Aimbot Settings"
             android:textSize="24sp"
             android:textStyle="bold"
             android:layout_marginBottom="24dp" />
@@ -23,7 +23,7 @@
             android:id="@+id/status_text"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Status: Carregando..."
+            android:text="Status: Loading..."
             android:textSize="14sp"
             android:background="#F0F0F0"
             android:padding="8dp"
@@ -33,7 +33,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Configurações do Aimbot"
+            android:text="Aimbot Settings"
             android:textSize="18sp"
             android:textStyle="bold"
             android:layout_marginBottom="8dp" />
@@ -42,14 +42,14 @@
             android:id="@+id/aimbot_enabled_switch"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Habilitar Aimbot"
+            android:text="Enable Aimbot"
             android:layout_marginBottom="16dp" />
 
         <TextView
             android:id="@+id/sensitivity_label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Sensibilidade: 50%"
+            android:text="Sensitivity: 50%"
             android:textSize="16sp"
             android:layout_marginBottom="4dp" />
 
@@ -65,7 +65,7 @@
             android:id="@+id/confidence_label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Confiança: 70%"
+            android:text="Confidence: 70%"
             android:textSize="16sp"
             android:layout_marginBottom="4dp" />
 
@@ -81,7 +81,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Configurações Visuais"
+            android:text="Visual Settings"
             android:textSize="18sp"
             android:textStyle="bold"
             android:layout_marginTop="16dp"
@@ -91,7 +91,7 @@
             android:id="@+id/show_targets_checkbox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Mostrar alvos detectados"
+            android:text="Show detected targets"
             android:checked="true"
             android:layout_marginBottom="8dp" />
 
@@ -99,7 +99,7 @@
             android:id="@+id/show_crosshair_checkbox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Mostrar crosshair"
+            android:text="Show crosshair"
             android:checked="true"
             android:layout_marginBottom="16dp" />
 
@@ -107,7 +107,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Configurações de Gravação"
+            android:text="Recording Settings"
             android:textSize="18sp"
             android:textStyle="bold"
             android:layout_marginTop="16dp"
@@ -116,7 +116,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Qualidade do vídeo:"
+            android:text="Video Quality:"
             android:textSize="16sp"
             android:layout_marginBottom="4dp" />
 
@@ -131,7 +131,7 @@
             android:id="@+id/audio_enabled_checkbox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Gravar áudio"
+            android:text="Record Audio"
             android:checked="true"
             android:layout_marginBottom="16dp" />
 
@@ -139,7 +139,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Permissões"
+            android:text="Permissions"
             android:textSize="18sp"
             android:textStyle="bold"
             android:layout_marginTop="16dp"
@@ -149,28 +149,28 @@
             android:id="@+id/request_shizuku_button"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Solicitar Permissões Shizuku"
+            android:text="Request Shizuku Permissions"
             android:layout_marginBottom="8dp" />
 
         <Button
             android:id="@+id/request_screen_capture_button"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Solicitar Captura de Tela"
+            android:text="Request Screen Capture"
             android:layout_marginBottom="8dp" />
 
         <Button
             android:id="@+id/grant_permissions_button"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Conceder Todas as Permissões"
+            android:text="Grant All Permissions"
             android:layout_marginBottom="16dp" />
 
         <!-- Optimization -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Otimização"
+            android:text="Optimization"
             android:textSize="18sp"
             android:textStyle="bold"
             android:layout_marginTop="16dp"
@@ -180,14 +180,14 @@
             android:id="@+id/optimize_performance_button"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Otimizar Performance do Jogo"
+            android:text="Optimize Game Performance"
             android:layout_marginBottom="16dp" />
 
         <!-- Info -->
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Nota: Para o funcionamento completo do aimbot, é necessário ter o Shizuku instalado e configurado, além de conceder todas as permissões necessárias."
+            android:text="Note: For the aimbot to work completely, Shizuku must be installed and configured on your device."
             android:textSize="12sp"
             android:textStyle="italic"
             android:layout_marginTop="24dp"
@@ -195,6 +195,4 @@
             android:padding="12dp" />
 
     </LinearLayout>
-
 </ScrollView>
-
