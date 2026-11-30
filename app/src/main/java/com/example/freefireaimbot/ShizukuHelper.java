@@ -52,7 +52,7 @@ public class ShizukuHelper {
         Shizuku.addBinderDeadListener(binderDeadListener);
     }
 
-    private void checkShizukuAvailability() {
+        private void checkShizukuAvailability() {
         try {
             // Verify if Shizuku is installed
             PackageManager pm = context.getPackageManager();
@@ -70,10 +70,8 @@ public class ShizukuHelper {
                     callback.onShizukuReady();
                 }
             } else {
-                Log.w(TAG, "Shizuku is installed but not running");
-                if (callback != null) {
-                    callback.onShizukuError("Shizuku is not running. Start the Shizuku service.");
-                }
+                // Don't show error here. Let the listener wait for the binder.
+                Log.w(TAG, "Shizuku is installed but not running yet. Waiting for binder...");
             }
         } catch (PackageManager.NameNotFoundException e) {
             Log.w(TAG, "Shizuku is not installed");
