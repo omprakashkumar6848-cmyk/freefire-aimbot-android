@@ -27,7 +27,6 @@
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
     <uses-permission android:name="rikka.shizuku.permission.API_V23" />
 
-    <!-- YEH QUERIES BLOCK SHIZUKU KO DHUNDHNE KE LIYE HAI -->
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
         <package android:name="moe.shizuku.manager" />
@@ -41,7 +40,15 @@
         tools:ignore="GoogleAppIndexingWarning"
         tools:replace="android:label, android:theme, android:allowBackup">
 
-        <!-- O resto do arquivo continua igual -->
+        <!-- YEH PROVIDER TAG SHIZUKU SE CONNECT KARNE KE LIYE HAI -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:enabled="true"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true">
