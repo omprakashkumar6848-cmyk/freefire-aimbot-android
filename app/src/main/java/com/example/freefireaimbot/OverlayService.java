@@ -1,5 +1,8 @@
 package com.example.freefireaimbot;
 
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.app.Service;
 import android.content.Intent;
 import android.graphics.PixelFormat;
@@ -10,9 +13,9 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import androidx.core.app.NotificationCompat;
 
 import java.util.List;
 
@@ -27,10 +30,21 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
     private AimbotManager aimbotManager;
     private long lastFpsUpdate = 0;
     private int frameCount = 0;
+    private static final String CHANNEL_ID = "OverlayServiceChannel";
 
     @Override
     public void onCreate() {
         super.onCreate();
+        
+        // Start as Foreground Service
+        createNotificationChannel();
+        Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
+                .setContentTitle("Free Fire Aimbot")
+                .setContentText("Aimbot is running")
+                .setSmallIcon(android.R.drawable.ic_menu_camera)
+                .build();
+        startForeground(1, notification);
+
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
 
         // Initialize AimbotManager
@@ -42,11 +56,23 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
         createTargetOverlay();
     }
 
+    private void createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel serviceChannel = new NotificationChannel(
+                    CHANNEL_ID,
+                    "Overlay Service Channel",
+                    NotificationManager.IMPORTANCE_DEFAULT
+            );
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager != null) {
+                manager.createNotificationChannel(serviceChannel);
+            }
+        }
+    }
+
     private void createOverlayView() {
-        // Create overlay layout
         overlayView = LayoutInflater.from(this).inflate(R.layout.overlay_layout, null);
 
-        // Configure window parameters
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.WRAP_CONTENT,
@@ -63,7 +89,6 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
         params.x = 100;
         params.y = 100;
 
-        // Configure overlay buttons
         setupOverlayButtons();
     }
 
@@ -79,13 +104,11 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
         fpsCounter = overlayView.findViewById(R.id.fps_counter);
 
         toggleButton.setOnClickListener(v -> {
-            // Toggle aimbot functionality
             boolean isActive = aimbotManager.toggleAimbot();
             updateStatus(isActive);
 
             if (isActive) {
                 targetOverlay.show();
-                // Verify if model is available
                 if (!ModelDownloader.isModelDownloaded(this)) {
                     downloadModel();
                 }
@@ -95,14 +118,12 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
         });
 
         settingsButton.setOnClickListener(v -> {
-            // Open settings
             Intent intent = new Intent(this, SettingsActivity.class);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(intent);
         });
 
         recordButton.setOnClickListener(v -> {
-            // Toggle screen recording
             ScreenRecorder.getInstance().toggleRecording();
         });
     }
@@ -119,34 +140,24 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
         ModelDownloader.downloadModel(this, new ModelDownloader.DownloadCallback() {
             @Override
             public void onDownloadStart() {
-                if (statusText != null) {
-                    statusText.setText("Downloading model...");
-                }
+                if (statusText != null) statusText.setText("Downloading model...");
             }
 
             @Override
             public void onDownloadProgress(int progress) {
-                if (statusText != null) {
-                    statusText.setText("Download: " + progress + "%");
-                }
+                if (statusText != null) statusText.setText("Download: " + progress + "%");
             }
 
             @Override
             public void onDownloadComplete(String modelPath) {
-                if (statusText != null) {
-                    statusText.setText("Model loaded!");
-                }
+                if (statusText != null) statusText.setText("Model loaded!");
                 Toast.makeText(OverlayService.this, "Model downloaded successfully!", Toast.LENGTH_SHORT).show();
             }
 
             @Override
             public void onDownloadError(String error) {
-                if (statusText != null) {
-                    statusText.setText("Download error");
-                }
+                if (statusText != null) statusText.setText("Download error");
                 Toast.makeText(OverlayService.this, "Error: " + error, Toast.LENGTH_LONG).show();
-
-                // Create dummy model for tests
                 ModelDownloader.createDummyModel(OverlayService.this);
             }
         });
@@ -181,7 +192,6 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
     public void onDestroy() {
         super.onDestroy();
         hideOverlay();
-
         if (aimbotManager != null) {
             aimbotManager.cleanup();
         }
@@ -192,15 +202,11 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
         return null;
     }
 
-    // AimbotCallback implementation
     @Override
     public void onTargetDetected(List<AimbotManager.DetectedObject> targets) {
-        // Update target overlay
         if (targetOverlay != null) {
             targetOverlay.updateTargets(targets);
         }
-
-        // Update FPS counter
         updateFpsCounter();
     }
 
@@ -216,11 +222,10 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
         frameCount++;
         long currentTime = System.currentTimeMillis();
 
-        if (currentTime - lastFpsUpdate >= 1000) { // Update every second
+        if (currentTime - lastFpsUpdate >= 1000) {
             int fps = frameCount;
             frameCount = 0;
             lastFpsUpdate = currentTime;
-
             if (fpsCounter != null) {
                 fpsCounter.setText("FPS: " + fps);
             }
