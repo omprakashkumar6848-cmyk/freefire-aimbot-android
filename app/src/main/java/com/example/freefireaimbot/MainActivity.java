@@ -1,12 +1,15 @@
 package com.example.freefireaimbot;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.media.projection.MediaProjectionManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
@@ -33,6 +36,13 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
+        // Request Notification Permission for Android 13+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 101);
+            }
+        }
+
         preferences = getSharedPreferences("aimbot_settings", MODE_PRIVATE);
 
         initializeViews();
@@ -54,7 +64,12 @@ public class MainActivity extends Activity {
     private void setupClickListeners() {
         startOverlayButton.setOnClickListener(v -> {
             if (OverlayPermissionHelper.hasOverlayPermission(this)) {
-                OverlayPermissionHelper.startOverlayService(this);
+                Intent intent = new Intent(this, OverlayService.class);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(intent);
+                } else {
+                    startService(intent);
+                }
                 Toast.makeText(this, "Overlay started", Toast.LENGTH_SHORT).show();
                 updateUI();
             } else {
@@ -63,7 +78,8 @@ public class MainActivity extends Activity {
         });
 
         stopOverlayButton.setOnClickListener(v -> {
-            OverlayPermissionHelper.stopOverlayService(this);
+            Intent intent = new Intent(this, OverlayService.class);
+            stopService(intent);
             Toast.makeText(this, "Overlay stopped", Toast.LENGTH_SHORT).show();
             updateUI();
         });
@@ -99,7 +115,6 @@ public class MainActivity extends Activity {
     }
 
     private void updateUI() {
-        // Update status based on current settings
         boolean aimbotEnabled = preferences.getBoolean("aimbot_enabled", false);
         int sensitivity = preferences.getInt("sensitivity", 50);
         int confidence = preferences.getInt("confidence", 70);
@@ -110,8 +125,6 @@ public class MainActivity extends Activity {
         status.append("Confidence: ").append(confidence).append("%");
 
         statusText.setText(status.toString());
-
-        // Update recording button
         recordButton.setText(isRecording ? "Stop Recording" : "Start Recording");
     }
 
@@ -132,7 +145,6 @@ public class MainActivity extends Activity {
                     recordingStatusText.setText("Recording saved: " + filePath);
                     updateUI();
 
-                    // Hide recording status after 3 seconds
                     new android.os.Handler().postDelayed(() -> {
                         recordingStatusText.setVisibility(View.GONE);
                     }, 3000);
@@ -182,7 +194,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
-
         if (recordingReceiver != null) {
             unregisterReceiver(recordingReceiver);
         }
