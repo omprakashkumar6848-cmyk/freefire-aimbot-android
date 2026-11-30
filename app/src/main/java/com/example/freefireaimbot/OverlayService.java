@@ -17,10 +17,16 @@ import android.widget.TextView;
 import android.widget.Toast;
 import androidx.core.app.NotificationCompat;
 
-public class OverlayService extends Service {
+import java.util.List;
+
+public class OverlayService extends Service implements AimbotManager.AimbotCallback {
     private WindowManager windowManager;
     private LinearLayout overlayView;
     private boolean isOverlayVisible = false;
+    private TextView statusText;
+    
+    private AimbotManager aimbotManager;
+    private TargetOverlay targetOverlay;
     private static final String CHANNEL_ID = "OverlayServiceChannel";
 
     @Override
@@ -37,7 +43,22 @@ public class OverlayService extends Service {
 
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
 
+        // Initialize AimbotManager
+        try {
+            aimbotManager = AimbotManager.getInstance();
+            aimbotManager.initialize(this, this);
+        } catch (Exception e) {
+            Toast.makeText(this, "AimbotManager failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+
+        // Create overlays
         createOverlayView();
+        
+        try {
+            targetOverlay = new TargetOverlay(this);
+        } catch (Exception e) {
+            Toast.makeText(this, "TargetOverlay failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
     }
 
     private void createNotificationChannel() {
@@ -55,13 +76,12 @@ public class OverlayService extends Service {
     }
 
     private void createOverlayView() {
-        // Code se layout bana rahe hain (No XML)
         overlayView = new LinearLayout(this);
         overlayView.setOrientation(LinearLayout.VERTICAL);
         overlayView.setBackgroundColor(Color.parseColor("#88000000"));
         overlayView.setPadding(20, 20, 20, 20);
 
-        TextView statusText = new TextView(this);
+        statusText = new TextView(this);
         statusText.setText("Aimbot: INACTIVE");
         statusText.setTextColor(Color.WHITE);
         statusText.setTextSize(12);
@@ -72,7 +92,19 @@ public class OverlayService extends Service {
 
         Button toggleButton = new Button(this);
         toggleButton.setText("AIM");
-        toggleButton.setOnClickListener(v -> Toast.makeText(this, "AIM Clicked", Toast.LENGTH_SHORT).show());
+        toggleButton.setOnClickListener(v -> {
+            if (aimbotManager != null) {
+                boolean isActive = aimbotManager.toggleAimbot();
+                statusText.setText(isActive ? "Aimbot: ACTIVE" : "Aimbot: INACTIVE");
+                if (isActive && targetOverlay != null) {
+                    targetOverlay.show();
+                } else if (targetOverlay != null) {
+                    targetOverlay.hide();
+                }
+            } else {
+                Toast.makeText(this, "AimbotManager not initialized", Toast.LENGTH_SHORT).show();
+            }
+        });
         buttonLayout.addView(toggleButton);
 
         Button settingsButton = new Button(this);
@@ -86,7 +118,9 @@ public class OverlayService extends Service {
 
         Button recordButton = new Button(this);
         recordButton.setText("REC");
-        recordButton.setOnClickListener(v -> Toast.makeText(this, "REC Clicked", Toast.LENGTH_SHORT).show());
+        recordButton.setOnClickListener(v -> {
+            ScreenRecorder.getInstance().toggleRecording();
+        });
         buttonLayout.addView(recordButton);
 
         overlayView.addView(buttonLayout);
@@ -122,10 +156,28 @@ public class OverlayService extends Service {
         if (isOverlayVisible && overlayView != null) {
             windowManager.removeView(overlayView);
         }
+        if (targetOverlay != null && targetOverlay.isShowing()) {
+            targetOverlay.hide();
+        }
+        if (aimbotManager != null) {
+            aimbotManager.cleanup();
+        }
     }
 
     @Override
     public IBinder onBind(Intent intent) {
         return null;
+    }
+
+    @Override
+    public void onTargetDetected(List<AimbotManager.DetectedObject> targets) {
+        if (targetOverlay != null) {
+            targetOverlay.updateTargets(targets);
+        }
+    }
+
+    @Override
+    public void onError(String error) {
+        Toast.makeText(this, "Aimbot error: " + error, Toast.LENGTH_SHORT).show();
     }
 }
