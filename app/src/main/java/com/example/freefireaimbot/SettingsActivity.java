@@ -245,10 +245,20 @@ public class SettingsActivity extends Activity implements
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
 
-        if (requestCode == SCREEN_CAPTURE_REQUEST_CODE) {
+                if (requestCode == SCREEN_CAPTURE_REQUEST_CODE) {
             if (resultCode == RESULT_OK) {
                 try {
-                    screenRecorder.setMediaProjection(resultCode, data);
+                    Intent serviceIntent = new Intent(this, ScreenRecordingService.class);
+                    serviceIntent.setAction("START_RECORDING");
+                    serviceIntent.putExtra("resultCode", resultCode);
+                    serviceIntent.putExtra("data", data);
+                    
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                        startForegroundService(serviceIntent);
+                    } else {
+                        startService(serviceIntent);
+                    }
+                    
                     updateStatus("Screen capture permission granted");
                     Toast.makeText(this, "Screen capture granted!", Toast.LENGTH_SHORT).show();
                 } catch (Exception e) {
