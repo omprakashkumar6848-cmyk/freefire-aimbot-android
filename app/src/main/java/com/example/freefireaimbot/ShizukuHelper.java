@@ -48,11 +48,11 @@ public class ShizukuHelper {
 
         // Register listeners for permission changes
         Shizuku.addRequestPermissionResultListener(requestPermissionResultListener);
-        Shizuku.addBinderReceivedListener(binderReceivedListener);
+        Shizuku.addBinderReceivedListenerSticky(binderReceivedListener); // Sticky listener for instant detection
         Shizuku.addBinderDeadListener(binderDeadListener);
     }
 
-        private void checkShizukuAvailability() {
+    private void checkShizukuAvailability() {
         try {
             // Verify if Shizuku is installed
             PackageManager pm = context.getPackageManager();
@@ -70,7 +70,6 @@ public class ShizukuHelper {
                     callback.onShizukuReady();
                 }
             } else {
-                // Don't show error here. Let the listener wait for the binder.
                 Log.w(TAG, "Shizuku is installed but not running yet. Waiting for binder...");
             }
         } catch (PackageManager.NameNotFoundException e) {
@@ -207,7 +206,7 @@ public class ShizukuHelper {
                 }
             };
 
-        private final Shizuku.OnBinderReceivedListener binderReceivedListener =
+    private final Shizuku.OnBinderReceivedListener binderReceivedListener =
             new Shizuku.OnBinderReceivedListener() {
                 @Override
                 public void onBinderReceived() {
