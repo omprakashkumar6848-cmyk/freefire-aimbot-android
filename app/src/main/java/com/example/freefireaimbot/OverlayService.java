@@ -5,24 +5,22 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.Service;
 import android.content.Intent;
+import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.os.Build;
 import android.os.IBinder;
 import android.view.Gravity;
-import android.view.LayoutInflater;
-import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.core.app.NotificationCompat;
 
 public class OverlayService extends Service {
     private WindowManager windowManager;
-    private View overlayView;
+    private LinearLayout overlayView;
     private boolean isOverlayVisible = false;
-    private TextView statusText;
-    private TextView fpsCounter;
     private static final String CHANNEL_ID = "OverlayServiceChannel";
 
     @Override
@@ -39,7 +37,6 @@ public class OverlayService extends Service {
 
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
 
-        // NO AIMBOT MANAGER, NO TARGET OVERLAY
         createOverlayView();
     }
 
@@ -58,7 +55,41 @@ public class OverlayService extends Service {
     }
 
     private void createOverlayView() {
-        overlayView = LayoutInflater.from(this).inflate(R.layout.overlay_layout, null);
+        // Code se layout bana rahe hain (No XML)
+        overlayView = new LinearLayout(this);
+        overlayView.setOrientation(LinearLayout.VERTICAL);
+        overlayView.setBackgroundColor(Color.parseColor("#88000000"));
+        overlayView.setPadding(20, 20, 20, 20);
+
+        TextView statusText = new TextView(this);
+        statusText.setText("Aimbot: INACTIVE");
+        statusText.setTextColor(Color.WHITE);
+        statusText.setTextSize(12);
+        overlayView.addView(statusText);
+
+        LinearLayout buttonLayout = new LinearLayout(this);
+        buttonLayout.setOrientation(LinearLayout.HORIZONTAL);
+
+        Button toggleButton = new Button(this);
+        toggleButton.setText("AIM");
+        toggleButton.setOnClickListener(v -> Toast.makeText(this, "AIM Clicked", Toast.LENGTH_SHORT).show());
+        buttonLayout.addView(toggleButton);
+
+        Button settingsButton = new Button(this);
+        settingsButton.setText("SET");
+        settingsButton.setOnClickListener(v -> {
+            Intent intent = new Intent(this, SettingsActivity.class);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        });
+        buttonLayout.addView(settingsButton);
+
+        Button recordButton = new Button(this);
+        recordButton.setText("REC");
+        recordButton.setOnClickListener(v -> Toast.makeText(this, "REC Clicked", Toast.LENGTH_SHORT).show());
+        buttonLayout.addView(recordButton);
+
+        overlayView.addView(buttonLayout);
 
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT,
@@ -76,46 +107,21 @@ public class OverlayService extends Service {
         params.x = 100;
         params.y = 100;
 
-        Button toggleButton = overlayView.findViewById(R.id.toggle_aimbot);
-        Button settingsButton = overlayView.findViewById(R.id.settings_button);
-        Button recordButton = overlayView.findViewById(R.id.record_button);
-        statusText = overlayView.findViewById(R.id.status_text);
-        fpsCounter = overlayView.findViewById(R.id.fps_counter);
-
-        if (toggleButton != null) toggleButton.setOnClickListener(v -> Toast.makeText(this, "AIM Clicked", Toast.LENGTH_SHORT).show());
-        if (settingsButton != null) settingsButton.setOnClickListener(v -> {
-            Intent intent = new Intent(this, SettingsActivity.class);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(intent);
-        });
-        if (recordButton != null) recordButton.setOnClickListener(v -> Toast.makeText(this, "REC Clicked", Toast.LENGTH_SHORT).show());
-    }
-
-    public void showOverlay() {
-        if (!isOverlayVisible && overlayView != null) {
-            WindowManager.LayoutParams params = (WindowManager.LayoutParams) overlayView.getLayoutParams();
-            windowManager.addView(overlayView, params);
-            isOverlayVisible = true;
-        }
-    }
-
-    public void hideOverlay() {
-        if (isOverlayVisible && overlayView != null) {
-            windowManager.removeView(overlayView);
-            isOverlayVisible = false;
-        }
+        windowManager.addView(overlayView, params);
+        isOverlayVisible = true;
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        showOverlay();
         return START_STICKY;
     }
 
     @Override
     public void onDestroy() {
         super.onDestroy();
-        hideOverlay();
+        if (isOverlayVisible && overlayView != null) {
+            windowManager.removeView(overlayView);
+        }
     }
 
     @Override
