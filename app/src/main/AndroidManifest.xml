@@ -16,7 +16,12 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    
+    <!-- YEH 3 LINES SABSE ZAROORI HAIN -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    
     <uses-permission android:name="android.permission.CAPTURE_VIDEO_OUTPUT" />
     <uses-permission android:name="android.permission.CAPTURE_SECURE_VIDEO_OUTPUT" />
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
@@ -45,6 +50,7 @@
         <service
             android:name=".OverlayService"
             android:enabled="true"
+            android:foregroundServiceType="mediaProjection"
             android:exported="false" />
 
         <service
@@ -56,4 +62,3 @@
     </application>
 
 </manifest>
-
