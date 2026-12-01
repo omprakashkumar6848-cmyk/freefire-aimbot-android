@@ -31,6 +31,9 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
     private TargetOverlay targetOverlay;
     private static final String CHANNEL_ID = "OverlayServiceChannel";
 
+    private Handler uiHandler;
+    private Runnable statusUpdater;
+
     @Override
     public void onCreate() {
         super.onCreate();
@@ -45,7 +48,6 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
 
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
 
-        // Initialize AimbotManager
         try {
             aimbotManager = AimbotManager.getInstance();
             aimbotManager.initialize(this, this);
@@ -53,7 +55,6 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
             Toast.makeText(this, "AimbotManager failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
 
-        // Create overlays
         createOverlayView();
 
         try {
@@ -61,32 +62,44 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
         } catch (Exception e) {
             Toast.makeText(this, "TargetOverlay failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
+
+        // DEBUG: Status updater
+        uiHandler = new Handler(Looper.getMainLooper());
+        statusUpdater = new Runnable() {
+            @Override
+            public void run() {
+                if (statusText != null && aimbotManager != null) {
+                    String status = "Aimbot: " + (aimbotManager.isActive() ? "ACTIVE" : "INACTIVE");
+                    status += "\nFrames: " + aimbotManager.frameCount;
+                    status += "\nMaxConf: " + String.format("%.3f", aimbotManager.maxDebugConf);
+                    statusText.setText(status);
+                    aimbotManager.maxDebugConf = 0f; // reset for next cycle
+                }
+                uiHandler.postDelayed(this, 1000);
+            }
+        };
+        uiHandler.post(statusUpdater);
     }
 
     private void createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel serviceChannel = new NotificationChannel(
-                    CHANNEL_ID,
-                    "Overlay Service Channel",
-                    NotificationManager.IMPORTANCE_DEFAULT
-            );
+                    CHANNEL_ID, "Overlay Service Channel", NotificationManager.IMPORTANCE_DEFAULT);
             NotificationManager manager = getSystemService(NotificationManager.class);
-            if (manager != null) {
-                manager.createNotificationChannel(serviceChannel);
-            }
+            if (manager != null) manager.createNotificationChannel(serviceChannel);
         }
     }
 
     private void createOverlayView() {
         overlayView = new LinearLayout(this);
         overlayView.setOrientation(LinearLayout.VERTICAL);
-        overlayView.setBackgroundColor(Color.parseColor("#88000000"));
-        overlayView.setPadding(20, 20, 20, 20);
+        overlayView.setBackgroundColor(Color.parseColor("#AA000000"));
+        overlayView.setPadding(30, 30, 30, 30);
 
         statusText = new TextView(this);
-        statusText.setText("Aimbot: INACTIVE");
+        statusText.setText("Aimbot: INACTIVE\nFrames: 0\nMaxConf: 0.000");
         statusText.setTextColor(Color.WHITE);
-        statusText.setTextSize(12);
+        statusText.setTextSize(14);
         overlayView.addView(statusText);
 
         LinearLayout buttonLayout = new LinearLayout(this);
@@ -97,14 +110,8 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
         toggleButton.setOnClickListener(v -> {
             if (aimbotManager != null) {
                 boolean isActive = aimbotManager.toggleAimbot();
-                statusText.setText(isActive ? "Aimbot: ACTIVE" : "Aimbot: INACTIVE");
-                if (isActive && targetOverlay != null) {
-                    targetOverlay.show();
-                } else if (targetOverlay != null) {
-                    targetOverlay.hide();
-                }
-            } else {
-                Toast.makeText(this, "AimbotManager not initialized", Toast.LENGTH_SHORT).show();
+                if (isActive && targetOverlay != null) targetOverlay.show();
+                else if (targetOverlay != null) targetOverlay.hide();
             }
         });
         buttonLayout.addView(toggleButton);
@@ -120,9 +127,7 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
 
         Button recordButton = new Button(this);
         recordButton.setText("REC");
-        recordButton.setOnClickListener(v -> {
-            ScreenRecorder.getInstance().toggleRecording();
-        });
+        recordButton.setOnClickListener(v -> ScreenRecorder.getInstance().toggleRecording());
         buttonLayout.addView(recordButton);
 
         overlayView.addView(buttonLayout);
@@ -140,42 +145,30 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
         );
 
         params.gravity = Gravity.TOP | Gravity.LEFT;
-        params.x = 100;
-        params.y = 100;
+        params.x = 100; params.y = 100;
 
         windowManager.addView(overlayView, params);
         isOverlayVisible = true;
     }
 
     @Override
-    public int onStartCommand(Intent intent, int flags, int startId) {
-        return START_STICKY;
-    }
+    public int onStartCommand(Intent intent, int flags, int startId) { return START_STICKY; }
 
     @Override
     public void onDestroy() {
         super.onDestroy();
-        if (isOverlayVisible && overlayView != null) {
-            windowManager.removeView(overlayView);
-        }
-        if (targetOverlay != null && targetOverlay.isShowing()) {
-            targetOverlay.hide();
-        }
-        if (aimbotManager != null) {
-            aimbotManager.cleanup();
-        }
+        if (uiHandler != null && statusUpdater != null) uiHandler.removeCallbacks(statusUpdater);
+        if (isOverlayVisible && overlayView != null) windowManager.removeView(overlayView);
+        if (targetOverlay != null && targetOverlay.isShowing()) targetOverlay.hide();
+        if (aimbotManager != null) aimbotManager.cleanup();
     }
 
     @Override
-    public IBinder onBind(Intent intent) {
-        return null;
-    }
+    public IBinder onBind(Intent intent) { return null; }
 
     @Override
     public void onTargetDetected(List<AimbotManager.DetectedObject> targets) {
-        if (targetOverlay != null) {
-            targetOverlay.updateTargets(targets);
-        }
+        if (targetOverlay != null) targetOverlay.updateTargets(targets);
     }
 
     @Override
@@ -186,7 +179,6 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
     @Override
     public void onDebug(String msg) {
         new Handler(Looper.getMainLooper()).post(() ->
-                Toast.makeText(OverlayService.this, msg, Toast.LENGTH_LONG).show()
-        );
+                Toast.makeText(OverlayService.this, msg, Toast.LENGTH_LONG).show());
     }
 }
