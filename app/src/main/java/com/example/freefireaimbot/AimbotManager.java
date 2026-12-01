@@ -28,8 +28,12 @@ public class AimbotManager {
     private static final String TAG = "AimbotManager";
     private static final String MODEL_FILE = "object_detection_model.tflite";
     private static final int INPUT_SIZE = 640;
-    private static final float CONFIDENCE_THRESHOLD = 0.25f; // Changed from 0.5
+    private static final float CONFIDENCE_THRESHOLD = 0.10f; // DEBUG: lowered to 0.10
     private static final float NMS_IOU_THRESHOLD = 0.45f;
+
+    // DEBUG VARIABLES
+    public int frameCount = 0;
+    public float maxDebugConf = 0f;
 
     private static AimbotManager instance;
     private Context context;
@@ -48,7 +52,7 @@ public class AimbotManager {
     public interface AimbotCallback {
         void onTargetDetected(List<DetectedObject> targets);
         void onError(String error);
-        void onDebug(String msg); // NEW
+        void onDebug(String msg);
     }
 
     public static class DetectedObject {
@@ -95,13 +99,7 @@ public class AimbotManager {
 
         int[] inShape = tfliteInterpreter.getInputTensor(0).shape();
         int[] outShape = tfliteInterpreter.getOutputTensor(0).shape();
-
-        StringBuilder sb = new StringBuilder();
-        sb.append("IN:  ").append(java.util.Arrays.toString(inShape));
-        sb.append("\nOUT: ").append(java.util.Arrays.toString(outShape));
-
-        Log.d(TAG, sb.toString());
-        if (callback != null) callback.onDebug(sb.toString());
+        Log.d(TAG, "IN: " + java.util.Arrays.toString(inShape) + " OUT: " + java.util.Arrays.toString(outShape));
     }
 
     private void setupScreenCapture() {
@@ -143,6 +141,7 @@ public class AimbotManager {
     };
 
     private void processImage(Image image) {
+        frameCount++; // DEBUG: increment frames
         Bitmap bitmap = imageToBitmap(image);
         ByteBuffer input = bitmapToInputBuffer(bitmap);
         runInference(input);
@@ -176,13 +175,11 @@ public class AimbotManager {
 
         int[] inShape = tfliteInterpreter.getInputTensor(0).shape();
         boolean nchw = (inShape.length == 4 && inShape[1] == 3);
-        boolean nhwc = (inShape.length == 4 && inShape[3] == 3);
 
-        int bytesPerChannel = 4; // float32
-        ByteBuffer buffer = ByteBuffer.allocateDirect(1 * INPUT_SIZE * INPUT_SIZE * 3 * bytesPerChannel);
+        ByteBuffer buffer = ByteBuffer.allocateDirect(1 * INPUT_SIZE * INPUT_SIZE * 3 * 4);
         buffer.order(ByteOrder.nativeOrder());
 
-        float scale = 1.0f / 255.0f; // Ultralytics tflite expects 0.0 - 1.0
+        float scale = 1.0f / 255.0f;
 
         if (nchw) {
             for (int c = 0; c < 3; c++) {
@@ -195,18 +192,13 @@ public class AimbotManager {
                     buffer.putFloat(v);
                 }
             }
-        } else if (nhwc) {
+        } else {
             for (int i = 0; i < INPUT_SIZE * INPUT_SIZE; i++) {
                 int p = pixels[i];
-                float r = ((p >> 16) & 0xFF) * scale;
-                float g = ((p >> 8) & 0xFF) * scale;
-                float b = (p & 0xFF) * scale;
-                buffer.putFloat(r);
-                buffer.putFloat(g);
-                buffer.putFloat(b);
+                buffer.putFloat(((p >> 16) & 0xFF) * scale);
+                buffer.putFloat(((p >> 8) & 0xFF) * scale);
+                buffer.putFloat((p & 0xFF) * scale);
             }
-        } else {
-            Log.e(TAG, "Unexpected input shape: " + java.util.Arrays.toString(inShape));
         }
 
         buffer.rewind();
@@ -215,25 +207,10 @@ public class AimbotManager {
 
     private void runInference(ByteBuffer input) {
         int[] shape = tfliteInterpreter.getOutputTensor(0).shape();
-
-        boolean channelFirst;
-        int numAttrs, numBoxes;
-
-        if (shape[1] < shape[2]) {
-            channelFirst = true;
-            numAttrs = shape[1];
-            numBoxes = shape[2];
-        } else {
-            channelFirst = false;
-            numAttrs = shape[2];
-            numBoxes = shape[1];
-        }
-
+        boolean channelFirst = shape[1] < shape[2];
+        int numAttrs = channelFirst ? shape[1] : shape[2];
+        int numBoxes = channelFirst ? shape[2] : shape[1];
         int numClasses = numAttrs - 4;
-        if (numClasses < 1) {
-            Log.e(TAG, "Bad numClasses: " + numClasses + " from " + java.util.Arrays.toString(shape));
-            return;
-        }
 
         float[][][] output = new float[1][shape[1]][shape[2]];
         Object[] inputs = { input };
@@ -241,13 +218,11 @@ public class AimbotManager {
         outputs.put(0, output);
         tfliteInterpreter.runForMultipleInputsOutputs(inputs, outputs);
 
-        processYoloResults(output[0], numClasses, numBoxes, channelFirst, shape);
+        processYoloResults(output[0], numClasses, numBoxes, channelFirst);
     }
 
-    private void processYoloResults(float[][] out, int numClasses, int numBoxes,
-                                    boolean channelFirst, int[] shape) {
+    private void processYoloResults(float[][] out, int numClasses, int numBoxes, boolean channelFirst) {
         detectedObjects.clear();
-
         WindowManager wm = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
         DisplayMetrics metrics = new DisplayMetrics();
         wm.getDefaultDisplay().getMetrics(metrics);
@@ -261,14 +236,15 @@ public class AimbotManager {
             int maxClassIdx = -1;
 
             for (int c = 0; c < numClasses; c++) {
-                float score = channelFirst
-                        ? out[4 + c][i]
-                        : out[i][4 + c];
+                float score = channelFirst ? out[4 + c][i] : out[i][4 + c];
                 if (score > maxScore) {
                     maxScore = score;
                     maxClassIdx = c;
                 }
             }
+
+            // DEBUG: Track absolute max confidence
+            if (maxScore > maxDebugConf) maxDebugConf = maxScore;
 
             if (maxScore < CONFIDENCE_THRESHOLD) continue;
 
@@ -306,7 +282,6 @@ public class AimbotManager {
         boxes.sort((a, b) -> Float.compare(b.confidence, a.confidence));
         List<DetectedObject> keep = new ArrayList<>();
         boolean[] removed = new boolean[boxes.size()];
-
         for (int i = 0; i < boxes.size(); i++) {
             if (removed[i]) continue;
             DetectedObject a = boxes.get(i);
@@ -330,11 +305,8 @@ public class AimbotManager {
         return union > 0 ? inter / union : 0f;
     }
 
-    // REPLACE THIS if you have multiple classes (e.g., "head", "body").
     private String getClassLabel(int idx) {
-        String[] labels = { "enemy" };
-        if (idx >= 0 && idx < labels.length) return labels[idx];
-        return "obj_" + idx;
+        return idx == 0 ? "enemy" : "obj_" + idx;
     }
 
     public boolean toggleAimbot() {
@@ -354,16 +326,20 @@ public class AimbotManager {
         WindowManager wm = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
         wm.getDefaultDisplay().getMetrics(metrics);
 
-        projection.createVirtualDisplay(
-                "ScreenCapture",
-                imageReader.getWidth(),
-                imageReader.getHeight(),
-                metrics.densityDpi,
-                android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-                imageReader.getSurface(),
-                null,
-                backgroundHandler
-        );
+        try {
+            projection.createVirtualDisplay(
+                    "ScreenCapture",
+                    imageReader.getWidth(),
+                    imageReader.getHeight(),
+                    metrics.densityDpi,
+                    android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                    imageReader.getSurface(),
+                    null,
+                    backgroundHandler
+            );
+        } catch (Exception e) {
+            if (callback != null) callback.onError("VirtualDisplay error: " + e.getMessage());
+        }
     }
 
     public void cleanup() {
