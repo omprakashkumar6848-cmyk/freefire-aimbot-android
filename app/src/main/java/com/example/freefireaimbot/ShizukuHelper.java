@@ -43,29 +43,23 @@ public class ShizukuHelper {
         this.context = context;
         this.callback = callback;
 
-        // Verify if Shizuku is available
         checkShizukuAvailability();
 
-        // Register listeners for permission changes
         Shizuku.addRequestPermissionResultListener(requestPermissionResultListener);
-        Shizuku.addBinderReceivedListenerSticky(binderReceivedListener); // Sticky listener for instant detection
+        Shizuku.addBinderReceivedListenerSticky(binderReceivedListener);
         Shizuku.addBinderDeadListener(binderDeadListener);
     }
 
     private void checkShizukuAvailability() {
         try {
-            // Verify if Shizuku is installed
             PackageManager pm = context.getPackageManager();
             pm.getPackageInfo("moe.shizuku.privileged.api", 0);
 
-            // Verify if Shizuku service is running
             if (Shizuku.pingBinder()) {
                 isShizukuAvailable = true;
                 Log.d(TAG, "Shizuku is available and running");
-
-                // Verify permissions
                 checkPermissions();
-
+                
                 if (callback != null) {
                     callback.onShizukuReady();
                 }
@@ -122,7 +116,7 @@ public class ShizukuHelper {
         return isShizukuAvailable;
     }
 
-    // Execute command with elevated privileges
+    // Execute command with elevated privileges (USING SHIZUKU REMOTE PROCESS)
     public void executeCommand(String command, CommandCallback commandCallback) {
         if (!hasPermission()) {
             if (commandCallback != null) {
@@ -132,15 +126,14 @@ public class ShizukuHelper {
         }
 
         try {
-            // Use Shizuku to execute system privilege commands
-            Process process = Runtime.getRuntime().exec(new String[]{"sh", "-c", command});
-
-            // Read result on separate thread
+            // Shizuku.newProcess use karke shell command run kar rahe hain
+            rikka.shizuku.ShizukuRemoteProcess process = rikka.shizuku.Shizuku.newProcess(new String[]{"sh", "-c", command}, null, null);
+            
             new Thread(() -> {
                 try {
                     process.waitFor();
                     int exitCode = process.exitValue();
-
+                    
                     if (commandCallback != null) {
                         if (exitCode == 0) {
                             commandCallback.onSuccess("Command executed successfully");
@@ -154,7 +147,6 @@ public class ShizukuHelper {
                     }
                 }
             }).start();
-
         } catch (Exception e) {
             Log.e(TAG, "Error executing command with Shizuku", e);
             if (commandCallback != null) {
