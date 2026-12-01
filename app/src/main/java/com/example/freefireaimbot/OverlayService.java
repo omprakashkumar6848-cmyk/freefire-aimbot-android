@@ -42,7 +42,7 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
         createOverlayView();
 
         targetOverlay = new TargetOverlay(this);
-        ShizukuHelper.init();
+        ShizukuHelper.getInstance().initialize(this, null);
     }
 
     private void createNotificationChannel() {
