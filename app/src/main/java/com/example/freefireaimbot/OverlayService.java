@@ -72,6 +72,7 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
                     String status = "Aimbot: " + (aimbotManager.isActive() ? "ACTIVE" : "INACTIVE");
                     status += "\nFrames: " + aimbotManager.frameCount;
                     status += "\nMaxConf: " + String.format("%.3f", aimbotManager.maxDebugConf);
+                    status += "\nType: " + aimbotManager.modelType; 
                     statusText.setText(status);
                     aimbotManager.maxDebugConf = 0f; // reset for next cycle
                 }
@@ -97,7 +98,7 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
         overlayView.setPadding(30, 30, 30, 30);
 
         statusText = new TextView(this);
-        statusText.setText("Aimbot: INACTIVE\nFrames: 0\nMaxConf: 0.000");
+        statusText.setText("Aimbot: INACTIVE\nFrames: 0\nMaxConf: 0.000\nType: 0");
         statusText.setTextColor(Color.WHITE);
         statusText.setTextSize(14);
         overlayView.addView(statusText);
