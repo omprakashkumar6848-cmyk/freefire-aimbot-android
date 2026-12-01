@@ -13,7 +13,6 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.view.Gravity;
 import android.view.WindowManager;
-import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -63,18 +62,13 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
             Toast.makeText(this, "TargetOverlay failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
 
-        // DEBUG: Status updater
+        // DEBUG: Status updater (chhupa hua hai, sirf AIM button dikhega)
         uiHandler = new Handler(Looper.getMainLooper());
         statusUpdater = new Runnable() {
             @Override
             public void run() {
-                if (statusText != null && aimbotManager != null) {
-                    String status = "Aimbot: " + (aimbotManager.isActive() ? "ACTIVE" : "INACTIVE");
-                    status += "\nFrames: " + aimbotManager.frameCount;
-                    status += "\nMaxConf: " + String.format("%.3f", aimbotManager.maxDebugConf);
-                    status += "\nType: " + aimbotManager.modelType; 
-                    statusText.setText(status);
-                    aimbotManager.maxDebugConf = 0f; // reset for next cycle
+                if (statusText != null && aimbotManager != null && aimbotManager.isActive()) {
+                    statusText.setText("AIM: ON (" + aimbotManager.frameCount + ")");
                 }
                 uiHandler.postDelayed(this, 1000);
             }
@@ -92,7 +86,6 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
     }
 
     private void createOverlayView() {
-        private void createOverlayView() {
         overlayView = new LinearLayout(this);
         overlayView.setOrientation(LinearLayout.HORIZONTAL);
         overlayView.setBackgroundColor(Color.parseColor("#88000000"));
