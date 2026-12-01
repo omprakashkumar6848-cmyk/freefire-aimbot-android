@@ -117,19 +117,19 @@ public class ShizukuHelper {
         } catch (Exception e) {}
     }
 
-    public void injectSwipeSendevent(float fromX, float fromY, float toX, float toY) {
+        public void injectSwipeSendevent(float fromX, float fromY, float toX, float toY) {
         if (!hasPermission()) return;
-        
+
         DisplayMetrics metrics = new DisplayMetrics();
         WindowManager wm = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
         wm.getDefaultDisplay().getMetrics(metrics);
         int screenW = metrics.widthPixels;
         int screenH = metrics.heightPixels;
-        
+
         // Hardware limits from getevent: X=5759, Y=12895
         int devMaxX = 5759;
         int devMaxY = 12895;
-        
+
         // Map landscape screen to portrait hardware
         int devFromX = (int) (fromY * devMaxX / screenH);
         int devFromY = (int) (fromX * devMaxY / screenW);
@@ -137,27 +137,44 @@ public class ShizukuHelper {
         int devToY = (int) (toX * devMaxY / screenW);
 
         StringBuilder sb = new StringBuilder();
-        sb.append("sendevent /dev/input/event5 3 47 0; ");
-        sb.append("sendevent /dev/input/event5 3 57 1234; ");
-        sb.append("sendevent /dev/input/event5 3 53 ").append(devFromX).append("; ");
-        sb.append("sendevent /dev/input/event5 3 54 ").append(devFromY).append("; ");
-        sb.append("sendevent /dev/input/event5 0 0 0; ");
         
+        // ACTION_DOWN
+        sb.append("sendevent /dev/input/event5 3 47 0; "); // ABS_MT_SLOT
+        sb.append("sendevent /dev/input/event5 3 57 1234; "); // ABS_MT_TRACKING_ID
+        sb.append("sendevent /dev/input/event5 1 330 1; "); // BTN_TOUCH DOWN
+        sb.append("sendevent /dev/input/event5 1 325 1; "); // BTN_TOOL_FINGER DOWN
+        
+        sb.append("sendevent /dev/input/event5 3 53 ").append(devFromX).append("; "); // ABS_MT_POSITION_X
+        sb.append("sendevent /dev/input/event5 3 54 ").append(devFromY).append("; "); // ABS_MT_POSITION_Y
+        sb.append("sendevent /dev/input/event5 3 0 ").append(devFromX).append("; "); // ABS_X
+        sb.append("sendevent /dev/input/event5 3 1 ").append(devFromY).append("; "); // ABS_Y
+        
+        sb.append("sendevent /dev/input/event5 0 0 0; "); // SYN_REPORT
+
+        // ACTION_MOVE (with human-like delay)
         int steps = 5;
         for (int i = 1; i <= steps; i++) {
-            int stepX = devFromX + (devToX - devFromX) * i / steps;
-            int stepY = devFromY + (devToY - devFromY) * i / steps;
+            int stepX = devFromX + ((devToX - devFromX) * i / steps);
+            int stepY = devFromY + ((devToY - devFromY) * i / steps);
+            
             sb.append("sendevent /dev/input/event5 3 53 ").append(stepX).append("; ");
             sb.append("sendevent /dev/input/event5 3 54 ").append(stepY).append("; ");
+            sb.append("sendevent /dev/input/event5 3 0 ").append(stepX).append("; ");
+            sb.append("sendevent /dev/input/event5 3 1 ").append(stepY).append("; ");
             sb.append("sendevent /dev/input/event5 0 0 0; ");
+            
+            // 10ms delay (zaroori hai swipe ke liye)
+            sb.append("sleep 0.01; ");
         }
-        
-        sb.append("sendevent /dev/input/event5 3 57 -1; ");
-        sb.append("sendevent /dev/input/event5 0 0 0");
-        
+
+        // ACTION_UP
+        sb.append("sendevent /dev/input/event5 3 57 -1; "); // ABS_MT_TRACKING_ID -1
+        sb.append("sendevent /dev/input/event5 1 330 0; "); // BTN_TOUCH UP
+        sb.append("sendevent /dev/input/event5 1 325 0; "); // BTN_TOOL_FINGER UP
+        sb.append("sendevent /dev/input/event5 0 0 0; "); // SYN_REPORT
+
         executeCommand(sb.toString(), null);
     }
-
     public void dumpTouchEvents() {
         if (!hasPermission()) return;
         executeCommand("getevent -pl > /sdcard/touch_events.txt", null);
