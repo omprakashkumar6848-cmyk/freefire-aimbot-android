@@ -31,6 +31,11 @@ public class ShizukuHelper {
         void onShizukuError(String error);
     }
 
+    public interface CommandCallback {
+        void onSuccess(String result);
+        void onError(String error);
+    }
+
     private ShizukuHelper() {}
 
     public static synchronized ShizukuHelper getInstance() {
@@ -110,7 +115,6 @@ public class ShizukuHelper {
         } catch (Exception e) {}
     }
 
-    // InputManager Touch Injection
     public void injectSwipe(float fromX, float fromY, float toX, float toY, long duration) {
         if (!hasPermission()) return;
         
@@ -141,7 +145,7 @@ public class ShizukuHelper {
             injectInputEventMethod.invoke(inputManager, event, 0);
             event.recycle();
 
-            // ACTION_MOVE (Smooth step movement)
+            // ACTION_MOVE
             int steps = 10;
             for (int i = 1; i <= steps; i++) {
                 eventTime = SystemClock.uptimeMillis();
@@ -159,20 +163,14 @@ public class ShizukuHelper {
             injectInputEventMethod.invoke(inputManager, event, 0);
             event.recycle();
 
-                } catch (Exception e) {
+        } catch (final Exception e) {
             Log.e(TAG, "InputManager inject failed", e);
-            final String err = e.getClass().getSimpleName() + ": " + e.getMessage();
-            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> 
-                android.widget.Toast.makeText(context, "Inject Error: " + err, android.widget.Toast.LENGTH_LONG).show()
-            );
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                android.widget.Toast.makeText(context, "Inject Error: " + e.getMessage(), android.widget.Toast.LENGTH_LONG).show();
+            });
         }
-
-    public interface CommandCallback {
-        void onSuccess(String result);
-        void onError(String error);
     }
 
-    // YEH METHODS WAPAS ADD KIYE HAIN (PrivilegedOperations ke liye)
     public void enableAccessibilityService(String packageName, CommandCallback callback) {
         String command = "settings put secure enabled_accessibility_services " + packageName;
         executeCommand(command, callback);
@@ -192,7 +190,6 @@ public class ShizukuHelper {
         String command = "am force-stop " + packageName;
         executeCommand(command, callback);
     }
-    // ----------------------------------------------------------------------
 
     private final Shizuku.OnRequestPermissionResultListener requestPermissionResultListener = (requestCode, grantResult) -> {
         if (requestCode == SHIZUKU_REQUEST_CODE) {
