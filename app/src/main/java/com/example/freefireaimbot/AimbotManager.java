@@ -31,11 +31,12 @@ public class AimbotManager {
     private static final String MODEL_FILE = "object_detection_model.tflite";
     private static final int INPUT_SIZE = 640;
     
-    // Increased threshold to stop hallucination
-    private static final float CONFIDENCE_THRESHOLD = 0.55f; 
+    // Lowered threshold to 0.05 to catch weak detections
+    private static final float CONFIDENCE_THRESHOLD = 0.05f; 
     private static final float NMS_IOU_THRESHOLD = 0.45f;
 
-    private static final boolean IS_BGR = true; 
+    // Back to RGB
+    private static final boolean IS_BGR = false; 
 
     public int frameCount = 0;
     public float maxDebugConf = 0f;
@@ -210,7 +211,6 @@ public class AimbotManager {
         ByteBuffer buffer = ByteBuffer.allocateDirect(1 * INPUT_SIZE * INPUT_SIZE * 3 * 4);
         buffer.order(ByteOrder.nativeOrder());
 
-        // REVERTED TO 1/255 for float model
         float scale = 1.0f / 255.0f; 
         if (isUint8) scale = 1.0f; 
 
@@ -331,7 +331,6 @@ public class AimbotManager {
         List<DetectedObject> kept = nms(raw, NMS_IOU_THRESHOLD);
         detectedObjects.addAll(kept);
 
-        // Always call this so boxes clear from screen
         if (callback != null) {
             callback.onTargetDetected(new ArrayList<>(kept));
         }
