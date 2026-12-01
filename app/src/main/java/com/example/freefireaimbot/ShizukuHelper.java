@@ -167,6 +167,28 @@ public class ShizukuHelper {
         }
     }
 
+    // --- YEH METHODS WAPAS ADD KIYE HAIN (PrivilegedOperations ke liye) ---
+    public void enableAccessibilityService(String packageName, CommandCallback callback) {
+        String command = "settings put secure enabled_accessibility_services " + packageName;
+        executeCommand(command, callback);
+    }
+
+    public void grantPermission(String packageName, String permission, CommandCallback callback) {
+        String command = "pm grant " + packageName + " " + permission;
+        executeCommand(command, callback);
+    }
+
+    public void setSystemProperty(String key, String value, CommandCallback callback) {
+        String command = "setprop " + key + " " + value;
+        executeCommand(command, callback);
+    }
+
+    public void killProcess(String packageName, CommandCallback callback) {
+        String command = "am force-stop " + packageName;
+        executeCommand(command, callback);
+    }
+    // ----------------------------------------------------------------------
+
     private final Shizuku.OnRequestPermissionResultListener requestPermissionResultListener =
             new Shizuku.OnRequestPermissionResultListener() {
                 @Override
