@@ -141,7 +141,7 @@ public class ShizukuHelper {
             injectInputEventMethod.invoke(inputManager, event, 0);
             event.recycle();
 
-            // ACTION_MOVE
+            // ACTION_MOVE (Smooth step movement)
             int steps = 10;
             for (int i = 1; i <= steps; i++) {
                 eventTime = SystemClock.uptimeMillis();
@@ -168,6 +168,28 @@ public class ShizukuHelper {
         void onSuccess(String result);
         void onError(String error);
     }
+
+    // YEH METHODS WAPAS ADD KIYE HAIN (PrivilegedOperations ke liye)
+    public void enableAccessibilityService(String packageName, CommandCallback callback) {
+        String command = "settings put secure enabled_accessibility_services " + packageName;
+        executeCommand(command, callback);
+    }
+
+    public void grantPermission(String packageName, String permission, CommandCallback callback) {
+        String command = "pm grant " + packageName + " " + permission;
+        executeCommand(command, callback);
+    }
+
+    public void setSystemProperty(String key, String value, CommandCallback callback) {
+        String command = "setprop " + key + " " + value;
+        executeCommand(command, callback);
+    }
+
+    public void killProcess(String packageName, CommandCallback callback) {
+        String command = "am force-stop " + packageName;
+        executeCommand(command, callback);
+    }
+    // ----------------------------------------------------------------------
 
     private final Shizuku.OnRequestPermissionResultListener requestPermissionResultListener = (requestCode, grantResult) -> {
         if (requestCode == SHIZUKU_REQUEST_CODE) {
