@@ -2,6 +2,8 @@ package com.example.freefireaimbot;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.media.Image;
 import android.media.ImageReader;
@@ -28,12 +30,17 @@ public class AimbotManager {
     private static final String TAG = "AimbotManager";
     private static final String MODEL_FILE = "object_detection_model.tflite";
     private static final int INPUT_SIZE = 640;
-    private static final float CONFIDENCE_THRESHOLD = 0.10f; // DEBUG: lowered to 0.10
+    private static final float CONFIDENCE_THRESHOLD = 0.35f; // Set to 35% now
     private static final float NMS_IOU_THRESHOLD = 0.45f;
 
-    // DEBUG VARIABLES
     public int frameCount = 0;
     public float maxDebugConf = 0f;
+
+    private float pad_x = 0;
+    private float pad_y = 0;
+    private float scale_factor = 1.0f;
+    private int orig_image_w = 0;
+    private int orig_image_h = 0;
 
     private static AimbotManager instance;
     private Context context;
@@ -141,10 +148,11 @@ public class AimbotManager {
     };
 
     private void processImage(Image image) {
-        frameCount++; // DEBUG: increment frames
+        frameCount++;
         Bitmap bitmap = imageToBitmap(image);
         ByteBuffer input = bitmapToInputBuffer(bitmap);
         runInference(input);
+        bitmap.recycle(); // Cleanup
     }
 
     private Bitmap imageToBitmap(Image image) {
@@ -162,11 +170,27 @@ public class AimbotManager {
         padded.copyPixelsFromBuffer(buffer);
 
         Bitmap cropped = Bitmap.createBitmap(padded, 0, 0, image.getWidth(), image.getHeight());
-        Bitmap scaled = Bitmap.createScaledBitmap(cropped, INPUT_SIZE, INPUT_SIZE, true);
+        
+        orig_image_w = cropped.getWidth();
+        orig_image_h = cropped.getHeight();
+        
+        // Letterboxing
+        scale_factor = Math.min((float) INPUT_SIZE / orig_image_w, (float) INPUT_SIZE / orig_image_h);
+        int newWidth = Math.round(orig_image_w * scale_factor);
+        int newHeight = Math.round(orig_image_h * scale_factor);
+        
+        Bitmap scaled = Bitmap.createScaledBitmap(cropped, newWidth, newHeight, true);
+        Bitmap letterboxed = Bitmap.createBitmap(INPUT_SIZE, INPUT_SIZE, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(letterboxed);
+        canvas.drawColor(Color.rgb(114, 114, 114)); // YOLOv8 default pad color
+        pad_x = (INPUT_SIZE - newWidth) / 2f;
+        pad_y = (INPUT_SIZE - newHeight) / 2f;
+        canvas.drawBitmap(scaled, pad_x, pad_y, null);
 
         if (cropped != padded) cropped.recycle();
         padded.recycle();
-        return scaled;
+        scaled.recycle();
+        return letterboxed;
     }
 
     private ByteBuffer bitmapToInputBuffer(Bitmap bitmap) {
@@ -243,7 +267,6 @@ public class AimbotManager {
                 }
             }
 
-            // DEBUG: Track absolute max confidence
             if (maxScore > maxDebugConf) maxDebugConf = maxScore;
 
             if (maxScore < CONFIDENCE_THRESHOLD) continue;
@@ -253,13 +276,15 @@ public class AimbotManager {
             float w  = channelFirst ? out[2][i] : out[i][2];
             float h  = channelFirst ? out[3][i] : out[i][3];
 
-            if (cx <= 2f && cy <= 2f && w <= 2f && h <= 2f) {
-                cx *= INPUT_SIZE; cy *= INPUT_SIZE;
-                w  *= INPUT_SIZE; h  *= INPUT_SIZE;
-            }
+            // Un-letterbox
+            cx = (cx - pad_x) / scale_factor;
+            cy = (cy - pad_y) / scale_factor;
+            w = w / scale_factor;
+            h = h / scale_factor;
 
-            float sx = (float) screenW / INPUT_SIZE;
-            float sy = (float) screenH / INPUT_SIZE;
+            // Scale to real screen size
+            float sx = (float) screenW / orig_image_w;
+            float sy = (float) screenH / orig_image_h;
 
             float x = (cx - w / 2f) * sx;
             float y = (cy - h / 2f) * sy;
@@ -318,7 +343,7 @@ public class AimbotManager {
     public boolean isActive() { return isActive; }
     public List<DetectedObject> getDetectedObjects() { return new ArrayList<>(detectedObjects); }
 
-        public void setMediaProjection(MediaProjection projection) {
+    public void setMediaProjection(MediaProjection projection) {
         this.mediaProjection = projection;
         if (imageReader == null) return;
 
@@ -337,7 +362,7 @@ public class AimbotManager {
                     null,
                     backgroundHandler
             );
-            if (callback != null) callback.onDebug("VD: BANA (VirtualDisplay Created)");
+            if (callback != null) callback.onDebug("VD: BANA");
         } catch (Exception e) {
             if (callback != null) callback.onDebug("VD FAIL: " + e.getMessage());
         }
