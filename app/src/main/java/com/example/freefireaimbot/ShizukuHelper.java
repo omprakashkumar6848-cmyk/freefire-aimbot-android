@@ -1,16 +1,11 @@
 package com.example.freefireaimbot;
 
-import android.content.ComponentName;
 import android.content.Context;
-import android.content.Intent;
-import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
 import android.os.IBinder;
-import android.os.RemoteException;
 import android.util.Log;
 
 import rikka.shizuku.Shizuku;
-import rikka.shizuku.ShizukuBinderWrapper;
 import rikka.shizuku.SystemServiceHelper;
 
 public class ShizukuHelper {
@@ -59,7 +54,6 @@ public class ShizukuHelper {
                 isShizukuAvailable = true;
                 Log.d(TAG, "Shizuku is available and running");
                 checkPermissions();
-                
                 if (callback != null) {
                     callback.onShizukuReady();
                 }
@@ -116,9 +110,7 @@ public class ShizukuHelper {
         return isShizukuAvailable;
     }
 
-    // Execute command with elevated privileges (USING SHIZUKU REMOTE PROCESS)
     public void executeCommand(String command, CommandCallback commandCallback) {
-        public void executeCommand(String command, CommandCallback commandCallback) {
         if (!hasPermission()) {
             if (commandCallback != null) {
                 commandCallback.onError("Shizuku permission not granted");
@@ -127,7 +119,6 @@ public class ShizukuHelper {
         }
 
         try {
-            // Reflection use karke private method access kar rahe hain
             java.lang.reflect.Method newProcessMethod = rikka.shizuku.Shizuku.class.getDeclaredMethod("newProcess", String[].class, String[].class, String.class);
             newProcessMethod.setAccessible(true);
             rikka.shizuku.ShizukuRemoteProcess process = (rikka.shizuku.ShizukuRemoteProcess) newProcessMethod.invoke(null, new String[]{"sh", "-c", command}, null, null);
@@ -157,27 +148,17 @@ public class ShizukuHelper {
             }
         }
     }
-            }).start();
-        } catch (Exception e) {
-            Log.e(TAG, "Error executing command with Shizuku", e);
-            if (commandCallback != null) {
-                commandCallback.onError("Error executing command: " + e.getMessage());
-            }
-        }
-    }
 
     public interface CommandCallback {
         void onSuccess(String result);
         void onError(String error);
     }
 
-    // Get access to system services with elevated privileges
     public IBinder getSystemService(String serviceName) {
         if (!hasPermission()) {
             Log.w(TAG, "No Shizuku permission for system service access");
             return null;
         }
-
         try {
             return SystemServiceHelper.getSystemService(serviceName);
         } catch (Exception e) {
@@ -186,7 +167,6 @@ public class ShizukuHelper {
         }
     }
 
-    // Listeners for Shizuku events
     private final Shizuku.OnRequestPermissionResultListener requestPermissionResultListener =
             new Shizuku.OnRequestPermissionResultListener() {
                 @Override
@@ -246,26 +226,5 @@ public class ShizukuHelper {
         callback = null;
 
         Log.d(TAG, "ShizukuHelper cleaned up");
-    }
-
-    // Utility methods for specific operations
-    public void enableAccessibilityService(String packageName, CommandCallback callback) {
-        String command = "settings put secure enabled_accessibility_services " + packageName;
-        executeCommand(command, callback);
-    }
-
-    public void grantPermission(String packageName, String permission, CommandCallback callback) {
-        String command = "pm grant " + packageName + " " + permission;
-        executeCommand(command, callback);
-    }
-
-    public void setSystemProperty(String key, String value, CommandCallback callback) {
-        String command = "setprop " + key + " " + value;
-        executeCommand(command, callback);
-    }
-
-    public void killProcess(String packageName, CommandCallback callback) {
-        String command = "am force-stop " + packageName;
-        executeCommand(command, callback);
     }
 }
