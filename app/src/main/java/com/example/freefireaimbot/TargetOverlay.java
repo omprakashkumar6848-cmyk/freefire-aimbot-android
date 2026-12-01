@@ -161,17 +161,12 @@ public class TargetOverlay extends View {
         float dx = headX - screenCenterX;
         float dy = headY - screenCenterY;
 
-        if (Math.abs(dx) > 500 || Math.abs(dy) > 500) {
-            Toast.makeText(getContext(), "Target Too Far: " + (int)dx + ", " + (int)dy, Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        // Bada swipe test karne ke liye speedFactor 3.0f kiya hai
-        float speedFactor = 3.0f; 
+        // Bada swipe test karne ke liye speedFactor 10.0f aur duration 200ms
+        float speedFactor = 10.0f; 
         float swipeX = screenCenterX + (dx * speedFactor);
         float swipeY = screenCenterY + (dy * speedFactor);
 
-        String command = String.format("input swipe %d %d %d %d 100", 
+        String command = String.format("input swipe %d %d %d %d 200", 
                 (int)screenCenterX, (int)screenCenterY, (int)swipeX, (int)swipeY);
         
         Toast.makeText(getContext(), "Shooting: " + command, Toast.LENGTH_SHORT).show();
