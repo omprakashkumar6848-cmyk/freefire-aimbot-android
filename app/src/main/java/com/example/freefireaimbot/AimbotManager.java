@@ -30,11 +30,13 @@ public class AimbotManager {
     private static final String TAG = "AimbotManager";
     private static final String MODEL_FILE = "object_detection_model.tflite";
     private static final int INPUT_SIZE = 640;
-    private static final float CONFIDENCE_THRESHOLD = 0.30f; 
+    
+    // Lowered threshold to 0.15 for testing
+    private static final float CONFIDENCE_THRESHOLD = 0.15f; 
     private static final float NMS_IOU_THRESHOLD = 0.45f;
 
-    // CHANGE THIS TO true IF MODEL IS STILL BLIND
-    private static final boolean IS_BGR = false; 
+    // CHANGED TO TRUE
+    private static final boolean IS_BGR = true; 
 
     public int frameCount = 0;
     public float maxDebugConf = 0f;
@@ -110,7 +112,7 @@ public class AimbotManager {
 
         int[] inShape = tfliteInterpreter.getInputTensor(0).shape();
         int[] outShape = tfliteInterpreter.getOutputTensor(0).shape();
-        modelType = tfliteInterpreter.getInputTensor(0).dataType().name(); // FLOAT32 or UINT8
+        modelType = tfliteInterpreter.getInputTensor(0).dataType().name();
         
         Log.d(TAG, "IN: " + java.util.Arrays.toString(inShape) + " OUT: " + java.util.Arrays.toString(outShape) + " TYPE: " + modelType);
     }
@@ -209,7 +211,8 @@ public class AimbotManager {
         ByteBuffer buffer = ByteBuffer.allocateDirect(1 * INPUT_SIZE * INPUT_SIZE * 3 * 4);
         buffer.order(ByteOrder.nativeOrder());
 
-        float scale = 1.0f / 255.0f; 
+        // CHANGED TO 1.0f (No normalization)
+        float scale = 1.0f; 
         if (isUint8) scale = 1.0f; 
 
         if (nchw) {
