@@ -65,29 +65,30 @@ public class ShizukuHelper {
 
             if (Shizuku.pingBinder()) {
                 isShizukuAvailable = true;
-                Log.d(TAG, "Shizuku is available and running");
                 checkPermissions();
-                if (callback != null) {
-                    callback.onShizukuReady();
-                }
+                if (callback != null) callback.onShizukuReady();
             }
         } catch (Exception e) {
-            Log.w(TAG, "Shizuku is not installed or running");
+            if (callback != null) callback.onShizukuError("Shizuku is not installed.");
         }
     }
 
     private void checkPermissions() {
         if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
             isPermissionGranted = true;
-            if (callback != null) {
-                callback.onShizukuPermissionGranted();
-            }
+            if (callback != null) callback.onShizukuPermissionGranted();
         }
     }
 
     public void requestPermission() {
-        if (!isShizukuAvailable) return;
-        if (isPermissionGranted) return;
+        if (!isShizukuAvailable) {
+            if (callback != null) callback.onShizukuError("Shizuku is not available");
+            return;
+        }
+        if (isPermissionGranted) {
+            if (callback != null) callback.onShizukuPermissionGranted();
+            return;
+        }
         Shizuku.requestPermission(SHIZUKU_REQUEST_CODE);
     }
 
@@ -105,19 +106,32 @@ public class ShizukuHelper {
             return;
         }
         try {
-            java.lang.reflect.Method newProcessMethod = rikka.shizuku.Shizuku.class.getDeclaredMethod("newProcess", String[].class, String[].class, String.class);
+            Method newProcessMethod = rikka.shizuku.Shizuku.class.getDeclaredMethod("newProcess", String[].class, String[].class, String.class);
             newProcessMethod.setAccessible(true);
-            rikka.shizuku.ShizukuRemoteProcess process = (rikka.shizuku.ShizukuRemoteProcess) newProcessMethod.invoke(null, new String[]{"sh", "-c", command}, null, null);
+            Object processObj = newProcessMethod.invoke(null, new String[]{"sh", "-c", command}, null, null);
             
-            new Thread(() -> {
-                try {
-                    process.waitFor();
-                } catch (InterruptedException e) {}
-            }).start();
-        } catch (Exception e) {}
+            if (processObj instanceof Process) {
+                Process process = (Process) processObj;
+                new Thread(() -> {
+                    try {
+                        int exitCode = process.waitFor();
+                        if (exitCode == 0) {
+                            if (commandCallback != null) commandCallback.onSuccess("Success");
+                        } else {
+                            if (commandCallback != null) commandCallback.onError("Exit code: " + exitCode);
+                        }
+                    } catch (Exception e) {
+                        if (commandCallback != null) commandCallback.onError(e.getMessage());
+                    }
+                }).start();
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Command execution failed", e);
+            if (commandCallback != null) commandCallback.onError(e.getMessage());
+        }
     }
 
-        public void injectSwipeSendevent(float fromX, float fromY, float toX, float toY) {
+    public void injectSwipeSendevent(float fromX, float fromY, float toX, float toY) {
         if (!hasPermission()) return;
 
         DisplayMetrics metrics = new DisplayMetrics();
@@ -126,11 +140,9 @@ public class ShizukuHelper {
         int screenW = metrics.widthPixels;
         int screenH = metrics.heightPixels;
 
-        // Hardware limits from getevent: X=5759, Y=12895
         int devMaxX = 5759;
         int devMaxY = 12895;
 
-        // Map landscape screen to portrait hardware
         int devFromX = (int) (fromY * devMaxX / screenH);
         int devFromY = (int) (fromX * devMaxY / screenW);
         int devToX = (int) (toY * devMaxX / screenH);
@@ -138,20 +150,16 @@ public class ShizukuHelper {
 
         StringBuilder sb = new StringBuilder();
         
-        // ACTION_DOWN
-        sb.append("sendevent /dev/input/event5 3 47 0; "); // ABS_MT_SLOT
-        sb.append("sendevent /dev/input/event5 3 57 1234; "); // ABS_MT_TRACKING_ID
-        sb.append("sendevent /dev/input/event5 1 330 1; "); // BTN_TOUCH DOWN
-        sb.append("sendevent /dev/input/event5 1 325 1; "); // BTN_TOOL_FINGER DOWN
-        
-        sb.append("sendevent /dev/input/event5 3 53 ").append(devFromX).append("; "); // ABS_MT_POSITION_X
-        sb.append("sendevent /dev/input/event5 3 54 ").append(devFromY).append("; "); // ABS_MT_POSITION_Y
-        sb.append("sendevent /dev/input/event5 3 0 ").append(devFromX).append("; "); // ABS_X
-        sb.append("sendevent /dev/input/event5 3 1 ").append(devFromY).append("; "); // ABS_Y
-        
-        sb.append("sendevent /dev/input/event5 0 0 0; "); // SYN_REPORT
+        sb.append("sendevent /dev/input/event5 3 47 0; "); 
+        sb.append("sendevent /dev/input/event5 3 57 1234; "); 
+        sb.append("sendevent /dev/input/event5 1 330 1; "); 
+        sb.append("sendevent /dev/input/event5 1 325 1; "); 
+        sb.append("sendevent /dev/input/event5 3 53 ").append(devFromX).append("; "); 
+        sb.append("sendevent /dev/input/event5 3 54 ").append(devFromY).append("; "); 
+        sb.append("sendevent /dev/input/event5 3 0 ").append(devFromX).append("; "); 
+        sb.append("sendevent /dev/input/event5 3 1 ").append(devFromY).append("; "); 
+        sb.append("sendevent /dev/input/event5 0 0 0; "); 
 
-        // ACTION_MOVE (with human-like delay)
         int steps = 5;
         for (int i = 1; i <= steps; i++) {
             int stepX = devFromX + ((devToX - devFromX) * i / steps);
@@ -162,42 +170,20 @@ public class ShizukuHelper {
             sb.append("sendevent /dev/input/event5 3 0 ").append(stepX).append("; ");
             sb.append("sendevent /dev/input/event5 3 1 ").append(stepY).append("; ");
             sb.append("sendevent /dev/input/event5 0 0 0; ");
-            
-            // 10ms delay (zaroori hai swipe ke liye)
             sb.append("sleep 0.01; ");
         }
 
-        // ACTION_UP
-        sb.append("sendevent /dev/input/event5 3 57 -1; "); // ABS_MT_TRACKING_ID -1
-        sb.append("sendevent /dev/input/event5 1 330 0; "); // BTN_TOUCH UP
-        sb.append("sendevent /dev/input/event5 1 325 0; "); // BTN_TOOL_FINGER UP
-        sb.append("sendevent /dev/input/event5 0 0 0; "); // SYN_REPORT
+        sb.append("sendevent /dev/input/event5 3 57 -1; "); 
+        sb.append("sendevent /dev/input/event5 1 330 0; "); 
+        sb.append("sendevent /dev/input/event5 1 325 0; "); 
+        sb.append("sendevent /dev/input/event5 0 0 0; "); 
 
         executeCommand(sb.toString(), null);
     }
+
     public void dumpTouchEvents() {
         if (!hasPermission()) return;
         executeCommand("getevent -pl > /sdcard/touch_events.txt", null);
-    }
-
-    public void enableAccessibilityService(String packageName, CommandCallback callback) {
-        String command = "settings put secure enabled_accessibility_services " + packageName;
-        executeCommand(command, callback);
-    }
-
-    public void grantPermission(String packageName, String permission, CommandCallback callback) {
-        String command = "pm grant " + packageName + " " + permission;
-        executeCommand(command, callback);
-    }
-
-    public void setSystemProperty(String key, String value, CommandCallback callback) {
-        String command = "setprop " + key + " " + value;
-        executeCommand(command, callback);
-    }
-
-    public void killProcess(String packageName, CommandCallback callback) {
-        String command = "am force-stop " + packageName;
-        executeCommand(command, callback);
     }
 
     private final Shizuku.OnRequestPermissionResultListener requestPermissionResultListener = (requestCode, grantResult) -> {
