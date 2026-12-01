@@ -2,14 +2,10 @@ package com.example.freefireaimbot;
 
 import android.content.Context;
 import android.graphics.Bitmap;
-import android.graphics.Canvas;
-import android.graphics.Paint;
 import android.graphics.PixelFormat;
-import android.graphics.Rect;
 import android.media.Image;
 import android.media.ImageReader;
 import android.media.projection.MediaProjection;
-import android.media.projection.MediaProjectionManager;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.util.DisplayMetrics;
@@ -25,15 +21,15 @@ import org.tensorflow.lite.support.image.ops.ResizeOp;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 public class AimbotManager {
     private static final String TAG = "AimbotManager";
     private static final String MODEL_FILE = "object_detection_model.tflite";
-    private static final int INPUT_SIZE = 640; // Changed to 640 for YOLOv8
+    private static final int INPUT_SIZE = 640;
     private static final float CONFIDENCE_THRESHOLD = 0.5f;
 
     private static AimbotManager instance;
@@ -99,13 +95,9 @@ public class AimbotManager {
     }
 
     private void initializeTensorFlowLite() throws IOException {
-        // Load TensorFlow Lite model
         ByteBuffer modelBuffer = FileUtil.loadMappedFile(context, MODEL_FILE);
-
-        // Configure interpreter options
         Interpreter.Options options = new Interpreter.Options();
-        options.setNumThreads(4); // Use 4 threads for better performance
-
+        options.setNumThreads(4);
         tfliteInterpreter = new Interpreter(modelBuffer, options);
         Log.d(TAG, "TensorFlow Lite model loaded successfully");
     }
@@ -152,17 +144,11 @@ public class AimbotManager {
 
     private void processImage(Image image) {
         try {
-            // Convert Image to Bitmap
             Bitmap bitmap = imageToBitmap(image);
-
-            // Process with TensorFlow Lite
             TensorImage tensorImage = new TensorImage();
             tensorImage.load(bitmap);
             tensorImage = imageProcessor.process(tensorImage);
-
-            // Run inference
             runInference(tensorImage);
-
         } catch (Exception e) {
             Log.e(TAG, "Error processing image", e);
             if (callback != null) {
@@ -189,46 +175,62 @@ public class AimbotManager {
     }
 
     private void runInference(TensorImage tensorImage) {
-        // Prepare output arrays
-        float[][][] outputLocations = new float[1][10][4]; // [batch, detections, coordinates]
-        float[][] outputClasses = new float[1][10]; // [batch, detections]
-        float[][] outputScores = new float[1][10]; // [batch, detections]
-        float[] numDetections = new float[1];
+        int[] shape = tfliteInterpreter.getOutputTensor(0).shape();
+        int numClasses = shape[1] - 4;
+        int numBoxes = shape[2];
 
+        float[][][] output = new float[1][shape[1]][shape[2]];
         Object[] inputs = {tensorImage.getBuffer()};
         Map<Integer, Object> outputs = new java.util.HashMap<>();
-        outputs.put(0, outputLocations);
-        outputs.put(1, outputClasses);
-        outputs.put(2, outputScores);
-        outputs.put(3, numDetections);
+        outputs.put(0, output);
 
-        // Run inference
         tfliteInterpreter.runForMultipleInputsOutputs(inputs, outputs);
 
-        // Process results
-        processDetectionResults(outputLocations, outputClasses, outputScores, numDetections);
+        processYoloResults(output[0], numClasses, numBoxes);
     }
 
-    private void processDetectionResults(float[][][] locations, float[][] classes, float[][] scores, float[] numDetections) {
+    private void processYoloResults(float[][] output, int numClasses, int numBoxes) {
         detectedObjects.clear();
+        
+        WindowManager windowManager = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
+        DisplayMetrics metrics = new DisplayMetrics();
+        windowManager.getDefaultDisplay().getMetrics(metrics);
+        int screenWidth = metrics.widthPixels;
+        int screenHeight = metrics.heightPixels;
 
-        int numDet = (int) numDetections[0];
-        for (int i = 0; i < numDet; i++) {
-            float confidence = scores[0][i];
+        for (int i = 0; i < numBoxes; i++) {
+            float maxScore = 0;
+            int maxClassIndex = -1;
+            
+            for (int c = 0; c < numClasses; c++) {
+                float score = output[4 + c][i];
+                if (score > maxScore) {
+                    maxScore = score;
+                    maxClassIndex = c;
+                }
+            }
 
-            if (confidence > CONFIDENCE_THRESHOLD) {
-                float y1 = locations[0][i][0];
-                float x1 = locations[0][i][1];
-                float y2 = locations[0][i][2];
-                float x2 = locations[0][i][3];
+            if (maxScore > CONFIDENCE_THRESHOLD) {
+                float xCenter = output[0][i];
+                float yCenter = output[1][i];
+                float width = output[2][i];
+                float height = output[3][i];
 
-                float width = x2 - x1;
-                float height = y2 - y1;
+                float x = xCenter - width / 2;
+                float y = yCenter - height / 2;
 
-                String label = getClassLabel((int) classes[0][i]);
+                float scaleX = (float) screenWidth / INPUT_SIZE;
+                float scaleY = (float) screenHeight / INPUT_SIZE;
+
+                x = x * scaleX;
+                y = y * scaleY;
+                width = width * scaleX;
+                height = height * scaleY;
+
+                String label = getClassLabel(maxClassIndex);
 
                 if (isValidTarget(label)) {
-                    DetectedObject obj = new DetectedObject(x1, y1, width, height, confidence, label);
+                    DetectedObject obj = new DetectedObject(x, y, width, height, maxScore, label);
                     detectedObjects.add(obj);
                 }
             }
@@ -240,8 +242,7 @@ public class AimbotManager {
     }
 
     private String getClassLabel(int classIndex) {
-        // Map class indices to labels
-        String[] labels = {"person", "player", "enemy", "character", "head", "body"};
+        String[] labels = {"head", "body", "person", "enemy"}; 
         if (classIndex >= 0 && classIndex < labels.length) {
             return labels[classIndex];
         }
@@ -249,20 +250,14 @@ public class AimbotManager {
     }
 
     private boolean isValidTarget(String label) {
-        // Check if detected object is a valid target
         return label.equals("person") || label.equals("player") ||
                 label.equals("enemy") || label.equals("character") ||
                 label.equals("head") || label.equals("body");
     }
 
     public boolean toggleAimbot() {
-        if (!isInitialized) {
-            Log.w(TAG, "AimbotManager not initialized");
-            return false;
-        }
-
+        if (!isInitialized) return false;
         isActive = !isActive;
-        Log.d(TAG, "Aimbot " + (isActive ? "activated" : "deactivated"));
         return isActive;
     }
 
@@ -292,34 +287,18 @@ public class AimbotManager {
 
     public void cleanup() {
         isActive = false;
-
-        if (tfliteInterpreter != null) {
-            tfliteInterpreter.close();
-            tfliteInterpreter = null;
-        }
-
-        if (imageReader != null) {
-            imageReader.close();
-            imageReader = null;
-        }
-
+        if (tfliteInterpreter != null) tfliteInterpreter.close();
+        if (imageReader != null) imageReader.close();
         if (backgroundThread != null) {
             backgroundThread.quitSafely();
-            try {
-                backgroundThread.join();
-            } catch (InterruptedException e) {
-                Log.e(TAG, "Error stopping background thread", e);
-            }
+            try { backgroundThread.join(); } catch (InterruptedException e) {}
             backgroundThread = null;
             backgroundHandler = null;
         }
-
         if (mediaProjection != null) {
             mediaProjection.stop();
             mediaProjection = null;
         }
-
         isInitialized = false;
-        Log.d(TAG, "AimbotManager cleaned up");
     }
 }
