@@ -166,11 +166,13 @@ public class TargetOverlay extends View {
             return;
         }
 
-        float speedFactor = 0.5f; 
+        // Bada swipe test karne ke liye speedFactor 3.0f kiya hai
+        float speedFactor = 3.0f; 
         float swipeX = screenCenterX + (dx * speedFactor);
         float swipeY = screenCenterY + (dy * speedFactor);
 
-        String command = String.format("input swipe %f %f %f %f 20", screenCenterX, screenCenterY, swipeX, swipeY);
+        String command = String.format("input swipe %d %d %d %d 100", 
+                (int)screenCenterX, (int)screenCenterY, (int)swipeX, (int)swipeY);
         
         Toast.makeText(getContext(), "Shooting: " + command, Toast.LENGTH_SHORT).show();
         
