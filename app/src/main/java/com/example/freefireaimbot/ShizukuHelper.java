@@ -115,62 +115,29 @@ public class ShizukuHelper {
         } catch (Exception e) {}
     }
 
-    public void injectSwipe(float fromX, float fromY, float toX, float toY, long duration) {
-        if (!hasPermission()) return;
-        
-        try {
-            IBinder inputBinder = SystemServiceHelper.getSystemService(Context.INPUT_SERVICE);
-            if (inputBinder == null) return;
-
-            Class<?> iInputManagerStubClass = Class.forName("android.hardware.input.IInputManager$Stub");
-            Object inputManager = iInputManagerStubClass.getMethod("asInterface", IBinder.class).invoke(null, inputBinder);
-
-            Method injectInputEventMethod = inputManager.getClass().getMethod("injectInputEvent", InputEvent.class, int.class);
-            
-            long downTime = SystemClock.uptimeMillis();
-            long eventTime = SystemClock.uptimeMillis();
-            
-            MotionEvent.PointerProperties[] properties = new MotionEvent.PointerProperties[1];
-            properties[0] = new MotionEvent.PointerProperties();
-            properties[0].id = 0;
-            properties[0].toolType = MotionEvent.TOOL_TYPE_FINGER;
-
-            MotionEvent.PointerCoords[] coords = new MotionEvent.PointerCoords[1];
-            coords[0] = new MotionEvent.PointerCoords();
-            
-            // ACTION_DOWN
-            coords[0].x = fromX;
-            coords[0].y = fromY;
-            MotionEvent event = MotionEvent.obtain(downTime, eventTime, MotionEvent.ACTION_DOWN, 1, properties, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0);
-            injectInputEventMethod.invoke(inputManager, event, 0);
-            event.recycle();
-
-            // ACTION_MOVE
-            int steps = 10;
-            for (int i = 1; i <= steps; i++) {
-                eventTime = SystemClock.uptimeMillis();
-                coords[0].x = fromX + (toX - fromX) * i / steps;
-                coords[0].y = fromY + (toY - fromY) * i / steps;
-                event = MotionEvent.obtain(downTime, eventTime, MotionEvent.ACTION_MOVE, 1, properties, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0);
-                injectInputEventMethod.invoke(inputManager, event, 0);
-                event.recycle();
-                try { Thread.sleep(duration / steps); } catch (InterruptedException e) {}
+    public void dumpTouchEvents() {
+        if (!hasPermission()) {
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> 
+                android.widget.Toast.makeText(context, "No Shizuku Permission", android.widget.Toast.LENGTH_SHORT).show()
+            );
+            return;
+        }
+        String command = "getevent -pl > /sdcard/touch_events.txt";
+        executeCommand(command, new CommandCallback() {
+            @Override
+            public void onSuccess(String result) {
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> 
+                    android.widget.Toast.makeText(context, "Saved to /sdcard/touch_events.txt", android.widget.Toast.LENGTH_LONG).show()
+                );
             }
 
-            // ACTION_UP
-            eventTime = SystemClock.uptimeMillis();
-            event = MotionEvent.obtain(downTime, eventTime, MotionEvent.ACTION_UP, 1, properties, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0);
-            injectInputEventMethod.invoke(inputManager, event, 0);
-            event.recycle();
-
-        } catch (final Exception e) {
-            Log.e(TAG, "InputManager inject failed", e);
-            Throwable cause = e.getCause() != null ? e.getCause() : e;
-            final String err = cause.getClass().getSimpleName() + ": " + cause.getMessage();
-            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
-                android.widget.Toast.makeText(context, "Inject Error: " + err, android.widget.Toast.LENGTH_LONG).show();
-            });
-        }
+            @Override
+            public void onError(String error) {
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> 
+                    android.widget.Toast.makeText(context, "Error: " + error, android.widget.Toast.LENGTH_LONG).show()
+                );
+            }
+        });
     }
 
     public void enableAccessibilityService(String packageName, CommandCallback callback) {
