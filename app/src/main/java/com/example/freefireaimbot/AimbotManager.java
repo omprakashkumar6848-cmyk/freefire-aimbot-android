@@ -2,8 +2,6 @@ package com.example.freefireaimbot;
 
 import android.content.Context;
 import android.graphics.Bitmap;
-import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.media.Image;
 import android.media.ImageReader;
@@ -31,22 +29,12 @@ public class AimbotManager {
     private static final String MODEL_FILE = "object_detection_model.tflite";
     private static final int INPUT_SIZE = 640;
     
-    // Lowered threshold to 0.05 to catch weak detections
-    private static final float CONFIDENCE_THRESHOLD = 0.05f; 
+    private static final float CONFIDENCE_THRESHOLD = 0.55f; 
     private static final float NMS_IOU_THRESHOLD = 0.45f;
-
-    // Back to RGB
-    private static final boolean IS_BGR = false; 
 
     public int frameCount = 0;
     public float maxDebugConf = 0f;
     public String modelType = "";
-
-    private float pad_x = 0;
-    private float pad_y = 0;
-    private float scale_factor = 1.0f;
-    private int orig_image_w = 0;
-    private int orig_image_h = 0;
 
     private static AimbotManager instance;
     private Context context;
@@ -123,7 +111,7 @@ public class AimbotManager {
         DisplayMetrics metrics = new DisplayMetrics();
         display.getMetrics(metrics);
 
-                imageReader = ImageReader.newInstance(
+        imageReader = ImageReader.newInstance(
                 1280, 
                 720, 
                 PixelFormat.RGBA_8888,
@@ -157,106 +145,62 @@ public class AimbotManager {
 
     private void processImage(Image image) {
         frameCount++;
-        Bitmap bitmap = imageToBitmap(image);
-        ByteBuffer input = bitmapToInputBuffer(bitmap);
-        runInference(input);
-        bitmap.recycle();
-    }
-
-    private Bitmap imageToBitmap(Image image) {
         Image.Plane[] planes = image.getPlanes();
         ByteBuffer buffer = planes[0].getBuffer();
         int pixelStride = planes[0].getPixelStride();
         int rowStride = planes[0].getRowStride();
-        int rowPadding = rowStride - pixelStride * image.getWidth();
-
-        Bitmap padded = Bitmap.createBitmap(
-                image.getWidth() + rowPadding / pixelStride,
-                image.getHeight(),
-                Bitmap.Config.ARGB_8888
-        );
-        padded.copyPixelsFromBuffer(buffer);
-
-        Bitmap cropped = Bitmap.createBitmap(padded, 0, 0, image.getWidth(), image.getHeight());
         
-        orig_image_w = cropped.getWidth();
-        orig_image_h = cropped.getHeight();
+        int imageWidth = image.getWidth();
+        int imageHeight = image.getHeight();
         
-        scale_factor = Math.min((float) INPUT_SIZE / orig_image_w, (float) INPUT_SIZE / orig_image_h);
-        int newWidth = Math.round(orig_image_w * scale_factor);
-        int newHeight = Math.round(orig_image_h * scale_factor);
-        
-        Bitmap scaled = Bitmap.createScaledBitmap(cropped, newWidth, newHeight, true);
-        Bitmap letterboxed = Bitmap.createBitmap(INPUT_SIZE, INPUT_SIZE, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(letterboxed);
-        canvas.drawColor(Color.rgb(114, 114, 114));
-        pad_x = (INPUT_SIZE - newWidth) / 2f;
-        pad_y = (INPUT_SIZE - newHeight) / 2f;
-        canvas.drawBitmap(scaled, pad_x, pad_y, null);
-
-        if (cropped != padded) cropped.recycle();
-        padded.recycle();
-        scaled.recycle();
-        return letterboxed;
-    }
-
-    private ByteBuffer bitmapToInputBuffer(Bitmap bitmap) {
-        int[] pixels = new int[INPUT_SIZE * INPUT_SIZE];
-        bitmap.getPixels(pixels, 0, INPUT_SIZE, 0, 0, INPUT_SIZE, INPUT_SIZE);
-
         int[] inShape = tfliteInterpreter.getInputTensor(0).shape();
         boolean nchw = (inShape.length == 4 && inShape[1] == 3);
         boolean isUint8 = modelType.equals("UINT8");
+        
+        ByteBuffer input = ByteBuffer.allocateDirect(1 * INPUT_SIZE * INPUT_SIZE * 3 * 4);
+        input.order(ByteOrder.nativeOrder());
+        
+        float scale = isUint8 ? 1.0f : 1.0f / 255.0f; 
 
-        ByteBuffer buffer = ByteBuffer.allocateDirect(1 * INPUT_SIZE * INPUT_SIZE * 3 * 4);
-        buffer.order(ByteOrder.nativeOrder());
-
-        float scale = 1.0f / 255.0f; 
-        if (isUint8) scale = 1.0f; 
-
+        // Fast Direct Processing
         if (nchw) {
             for (int c = 0; c < 3; c++) {
-                for (int i = 0; i < INPUT_SIZE * INPUT_SIZE; i++) {
-                    int p = pixels[i];
-                    int r = (p >> 16) & 0xFF;
-                    int g = (p >> 8) & 0xFF;
-                    int b = p & 0xFF;
-                    
-                    int channelVal;
-                    if (!IS_BGR) {
-                        channelVal = (c == 0 ? r : c == 1 ? g : b);
-                    } else {
-                        channelVal = (c == 0 ? b : c == 1 ? g : r);
-                    }
-                    
-                    if (isUint8) {
-                        buffer.put((byte) channelVal);
-                    } else {
-                        buffer.putFloat(channelVal * scale);
+                for (int y = 0; y < INPUT_SIZE; y++) {
+                    int srcY = (y * imageHeight) / INPUT_SIZE;
+                    for (int x = 0; x < INPUT_SIZE; x++) {
+                        int srcX = (x * imageWidth) / INPUT_SIZE;
+                        int offset = srcY * rowStride + srcX * pixelStride;
+                        if (offset < buffer.capacity() - 3) {
+                            int val = buffer.get(offset + c) & 0xFF;
+                            if (isUint8) input.put((byte) val);
+                            else input.putFloat(val * scale);
+                        }
                     }
                 }
             }
         } else {
-            for (int i = 0; i < INPUT_SIZE * INPUT_SIZE; i++) {
-                int p = pixels[i];
-                int r = (p >> 16) & 0xFF;
-                int g = (p >> 8) & 0xFF;
-                int b = p & 0xFF;
-                
-                if (isUint8) {
-                    buffer.put((byte) (IS_BGR ? b : r));
-                    buffer.put((byte) g);
-                    buffer.put((byte) (IS_BGR ? r : b));
-                } else {
-                    buffer.putFloat((IS_BGR ? b : r) * scale);
-                    buffer.putFloat(g * scale);
-                    buffer.putFloat((IS_BGR ? r : b) * scale);
+            for (int y = 0; y < INPUT_SIZE; y++) {
+                int srcY = (y * imageHeight) / INPUT_SIZE;
+                for (int x = 0; x < INPUT_SIZE; x++) {
+                    int srcX = (x * imageWidth) / INPUT_SIZE;
+                    int offset = srcY * rowStride + srcX * pixelStride;
+                    if (offset < buffer.capacity() - 3) {
+                        if (isUint8) {
+                            input.put(buffer.get(offset));
+                            input.put(buffer.get(offset + 1));
+                            input.put(buffer.get(offset + 2));
+                        } else {
+                            input.putFloat((buffer.get(offset) & 0xFF) * scale);
+                            input.putFloat((buffer.get(offset + 1) & 0xFF) * scale);
+                            input.putFloat((buffer.get(offset + 2) & 0xFF) * scale);
+                        }
+                    }
                 }
             }
         }
-
-        buffer.rewind();
-        return buffer;
+        
+        input.rewind();
+        runInference(input);
     }
 
     private void runInference(ByteBuffer input) {
@@ -300,6 +244,7 @@ public class AimbotManager {
             if (maxScore > maxDebugConf) maxDebugConf = maxScore;
 
             if (maxScore < CONFIDENCE_THRESHOLD) continue;
+            if (maxClassIdx != 0) continue; // ONLY ENEMY
 
             float cx = channelFirst ? out[0][i] : out[i][0];
             float cy = channelFirst ? out[1][i] : out[i][1];
@@ -311,13 +256,8 @@ public class AimbotManager {
                 w  *= INPUT_SIZE; h  *= INPUT_SIZE;
             }
 
-            cx = (cx - pad_x) / scale_factor;
-            cy = (cy - pad_y) / scale_factor;
-            w = w / scale_factor;
-            h = h / scale_factor;
-
-            float sx = (float) screenW / orig_image_w;
-            float sy = (float) screenH / orig_image_h;
+            float sx = (float) screenW / INPUT_SIZE;
+            float sy = (float) screenH / INPUT_SIZE;
 
             float x = (cx - w / 2f) * sx;
             float y = (cy - h / 2f) * sy;
