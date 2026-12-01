@@ -9,12 +9,14 @@ import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.os.Build;
 import android.os.IBinder;
+import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.Toast;
 import androidx.core.app.NotificationCompat;
+
 import java.util.List;
 
 public class OverlayService extends Service implements AimbotManager.AimbotCallback {
@@ -30,15 +32,22 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
         super.onCreate();
         createNotificationChannel();
         Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle("Free Fire Aimbot").setContentText("Running")
-                .setSmallIcon(android.R.drawable.ic_menu_camera).build();
+                .setContentTitle("Free Fire Aimbot")
+                .setContentText("Running")
+                .setSmallIcon(android.R.drawable.ic_menu_camera)
+                .build();
         startForeground(1, notification);
 
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
+        
+        // Initialize AimbotManager (will not crash now)
         aimbotManager = AimbotManager.getInstance();
         aimbotManager.initialize(this, this);
-        createOverlayView();
 
+        // Create UI
+        createOverlayView();
+        
+        // Initialize TargetOverlay
         targetOverlay = new TargetOverlay(this);
         ShizukuHelper.getInstance().initialize(this, null);
     }
@@ -68,15 +77,21 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
         });
         overlayView.addView(aimBtn);
 
-        Button shootBtn = new Button(this);
-        shootBtn.setText("SHOOT");
-        shootBtn.setOnClickListener(v -> {
-            Toast.makeText(this, "Shoot Button Clicked!", Toast.LENGTH_SHORT).show();
-            if(targetOverlay != null) {
-                targetOverlay.aimAndShoot();
-            }
+        Button dragBtn = new Button(this);
+        dragBtn.setText("DRAG SHOT");
+        dragBtn.setOnClickListener(v -> {
+            DisplayMetrics metrics = getResources().getDisplayMetrics();
+            float centerX = metrics.widthPixels / 2f;
+            float centerY = metrics.heightPixels / 2f;
+            
+            // Swipe up by 150 pixels for headshot drag
+            ShizukuHelper.getInstance().injectSwipeSendevent(
+                centerX, centerY, 
+                centerX, centerY - 150
+            );
+            Toast.makeText(this, "Drag Shot Executed", Toast.LENGTH_SHORT).show();
         });
-        overlayView.addView(shootBtn);
+        overlayView.addView(dragBtn);
 
         Button dumpBtn = new Button(this);
         dumpBtn.setText("DUMP TOUCH");
@@ -96,14 +111,17 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
         );
 
         params.gravity = Gravity.TOP | Gravity.LEFT;
-        params.x = 100; params.y = 100;
+        params.x = 100;
+        params.y = 100;
 
         windowManager.addView(overlayView, params);
         isOverlayVisible = true;
     }
 
     @Override
-    public int onStartCommand(Intent intent, int flags, int startId) { return START_STICKY; }
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        return START_STICKY;
+    }
 
     @Override
     public void onDestroy() {
@@ -113,10 +131,17 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
         if (aimbotManager != null) aimbotManager.cleanup();
     }
 
-    @Override public IBinder onBind(Intent intent) { return null; }
-    @Override public void onTargetDetected(List<AimbotManager.DetectedObject> targets) {
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+
+    @Override
+    public void onTargetDetected(List<AimbotManager.DetectedObject> targets) {
         if (targetOverlay != null) targetOverlay.updateTargets(targets);
     }
-    @Override public void onError(String error) {}
-    @Override public void onDebug(String msg) {}
+
+    @Override
+    public void onError(String error) {
+    }
 }
