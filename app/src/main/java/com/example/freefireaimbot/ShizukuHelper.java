@@ -159,10 +159,13 @@ public class ShizukuHelper {
             injectInputEventMethod.invoke(inputManager, event, 0);
             event.recycle();
 
-        } catch (Exception e) {
+                } catch (Exception e) {
             Log.e(TAG, "InputManager inject failed", e);
+            final String err = e.getClass().getSimpleName() + ": " + e.getMessage();
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> 
+                android.widget.Toast.makeText(context, "Inject Error: " + err, android.widget.Toast.LENGTH_LONG).show()
+            );
         }
-    }
 
     public interface CommandCallback {
         void onSuccess(String result);
