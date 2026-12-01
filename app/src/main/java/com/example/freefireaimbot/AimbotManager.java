@@ -30,11 +30,15 @@ public class AimbotManager {
     private static final String TAG = "AimbotManager";
     private static final String MODEL_FILE = "object_detection_model.tflite";
     private static final int INPUT_SIZE = 640;
-    private static final float CONFIDENCE_THRESHOLD = 0.35f; // Set to 35% now
+    private static final float CONFIDENCE_THRESHOLD = 0.30f; 
     private static final float NMS_IOU_THRESHOLD = 0.45f;
+
+    // CHANGE THIS TO true IF MODEL IS STILL BLIND
+    private static final boolean IS_BGR = false; 
 
     public int frameCount = 0;
     public float maxDebugConf = 0f;
+    public int modelType = 0;
 
     private float pad_x = 0;
     private float pad_y = 0;
@@ -106,7 +110,9 @@ public class AimbotManager {
 
         int[] inShape = tfliteInterpreter.getInputTensor(0).shape();
         int[] outShape = tfliteInterpreter.getOutputTensor(0).shape();
-        Log.d(TAG, "IN: " + java.util.Arrays.toString(inShape) + " OUT: " + java.util.Arrays.toString(outShape));
+        modelType = tfliteInterpreter.getInputTensor(0).dataType(); // 1=FLOAT32, 3=UINT8
+        
+        Log.d(TAG, "IN: " + java.util.Arrays.toString(inShape) + " OUT: " + java.util.Arrays.toString(outShape) + " TYPE: " + modelType);
     }
 
     private void setupScreenCapture() {
@@ -152,7 +158,7 @@ public class AimbotManager {
         Bitmap bitmap = imageToBitmap(image);
         ByteBuffer input = bitmapToInputBuffer(bitmap);
         runInference(input);
-        bitmap.recycle(); // Cleanup
+        bitmap.recycle();
     }
 
     private Bitmap imageToBitmap(Image image) {
@@ -174,7 +180,6 @@ public class AimbotManager {
         orig_image_w = cropped.getWidth();
         orig_image_h = cropped.getHeight();
         
-        // Letterboxing
         scale_factor = Math.min((float) INPUT_SIZE / orig_image_w, (float) INPUT_SIZE / orig_image_h);
         int newWidth = Math.round(orig_image_w * scale_factor);
         int newHeight = Math.round(orig_image_h * scale_factor);
@@ -182,7 +187,7 @@ public class AimbotManager {
         Bitmap scaled = Bitmap.createScaledBitmap(cropped, newWidth, newHeight, true);
         Bitmap letterboxed = Bitmap.createBitmap(INPUT_SIZE, INPUT_SIZE, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(letterboxed);
-        canvas.drawColor(Color.rgb(114, 114, 114)); // YOLOv8 default pad color
+        canvas.drawColor(Color.rgb(114, 114, 114));
         pad_x = (INPUT_SIZE - newWidth) / 2f;
         pad_y = (INPUT_SIZE - newHeight) / 2f;
         canvas.drawBitmap(scaled, pad_x, pad_y, null);
@@ -203,7 +208,8 @@ public class AimbotManager {
         ByteBuffer buffer = ByteBuffer.allocateDirect(1 * INPUT_SIZE * INPUT_SIZE * 3 * 4);
         buffer.order(ByteOrder.nativeOrder());
 
-        float scale = 1.0f / 255.0f;
+        float scale = 1.0f / 255.0f; 
+        if (modelType == 3) scale = 1.0f; // If UINT8, don't scale (handled below)
 
         if (nchw) {
             for (int c = 0; c < 3; c++) {
@@ -212,16 +218,37 @@ public class AimbotManager {
                     int r = (p >> 16) & 0xFF;
                     int g = (p >> 8) & 0xFF;
                     int b = p & 0xFF;
-                    float v = (c == 0 ? r : c == 1 ? g : b) * scale;
-                    buffer.putFloat(v);
+                    
+                    int channelVal;
+                    if (!IS_BGR) {
+                        channelVal = (c == 0 ? r : c == 1 ? g : b);
+                    } else {
+                        channelVal = (c == 0 ? b : c == 1 ? g : r);
+                    }
+                    
+                    if (modelType == 3) {
+                        buffer.put((byte) channelVal);
+                    } else {
+                        buffer.putFloat(channelVal * scale);
+                    }
                 }
             }
         } else {
             for (int i = 0; i < INPUT_SIZE * INPUT_SIZE; i++) {
                 int p = pixels[i];
-                buffer.putFloat(((p >> 16) & 0xFF) * scale);
-                buffer.putFloat(((p >> 8) & 0xFF) * scale);
-                buffer.putFloat((p & 0xFF) * scale);
+                int r = (p >> 16) & 0xFF;
+                int g = (p >> 8) & 0xFF;
+                int b = p & 0xFF;
+                
+                if (modelType == 3) {
+                    buffer.put((byte) (IS_BGR ? b : r));
+                    buffer.put((byte) g);
+                    buffer.put((byte) (IS_BGR ? r : b));
+                } else {
+                    buffer.putFloat((IS_BGR ? b : r) * scale);
+                    buffer.putFloat(g * scale);
+                    buffer.putFloat((IS_BGR ? r : b) * scale);
+                }
             }
         }
 
@@ -275,6 +302,12 @@ public class AimbotManager {
             float cy = channelFirst ? out[1][i] : out[i][1];
             float w  = channelFirst ? out[2][i] : out[i][2];
             float h  = channelFirst ? out[3][i] : out[i][3];
+
+            // FIX: Check if coordinates are normalized (0 to 1) before subtracting padding
+            if (cx <= 2f && cy <= 2f && w <= 2f && h <= 2f) {
+                cx *= INPUT_SIZE; cy *= INPUT_SIZE;
+                w  *= INPUT_SIZE; h  *= INPUT_SIZE;
+            }
 
             // Un-letterbox
             cx = (cx - pad_x) / scale_factor;
@@ -362,9 +395,8 @@ public class AimbotManager {
                     null,
                     backgroundHandler
             );
-            if (callback != null) callback.onDebug("VD: BANA");
         } catch (Exception e) {
-            if (callback != null) callback.onDebug("VD FAIL: " + e.getMessage());
+            Log.e(TAG, "VD FAIL", e);
         }
     }
 
