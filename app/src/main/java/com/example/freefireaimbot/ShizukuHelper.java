@@ -118,6 +118,7 @@ public class ShizukuHelper {
 
     // Execute command with elevated privileges (USING SHIZUKU REMOTE PROCESS)
     public void executeCommand(String command, CommandCallback commandCallback) {
+        public void executeCommand(String command, CommandCallback commandCallback) {
         if (!hasPermission()) {
             if (commandCallback != null) {
                 commandCallback.onError("Shizuku permission not granted");
@@ -126,11 +127,6 @@ public class ShizukuHelper {
         }
 
         try {
-            // Shizuku.newProcess use karke shell command run kar rahe hain
-            rikka.shizuku.ShizukuRemoteProcess process = rikka.shizuku.Shizuku.newProcess(new String[]{"sh", "-c", command}, null, null);
-            
-            new Thread(() -> {
-                        try {
             // Reflection use karke private method access kar rahe hain
             java.lang.reflect.Method newProcessMethod = rikka.shizuku.Shizuku.class.getDeclaredMethod("newProcess", String[].class, String[].class, String.class);
             newProcessMethod.setAccessible(true);
@@ -153,6 +149,14 @@ public class ShizukuHelper {
                         commandCallback.onError("Command interrupted: " + e.getMessage());
                     }
                 }
+            }).start();
+        } catch (Exception e) {
+            Log.e(TAG, "Error executing command with Shizuku", e);
+            if (commandCallback != null) {
+                commandCallback.onError("Error executing command: " + e.getMessage());
+            }
+        }
+    }
             }).start();
         } catch (Exception e) {
             Log.e(TAG, "Error executing command with Shizuku", e);
