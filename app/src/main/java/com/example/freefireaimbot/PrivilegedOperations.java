@@ -75,9 +75,7 @@ public class PrivilegedOperations {
     // Specific operations for aimbot
     public void enableSystemOverlay(OperationCallback callback) {
         if (!isReady()) {
-            if (callback != null) {
-                callback.onError("Shizuku permissions not available");
-            }
+            if (callback != null) callback.onError("Shizuku permissions not available");
             return;
         }
 
@@ -87,27 +85,19 @@ public class PrivilegedOperations {
         shizukuHelper.executeCommand(command, new ShizukuHelper.CommandCallback() {
             @Override
             public void onSuccess(String result) {
-                Log.d(TAG, "System overlay enabled successfully");
-                if (callback != null) {
-                    callback.onSuccess("System overlay enabled");
-                }
+                if (callback != null) callback.onSuccess("System overlay enabled");
             }
 
             @Override
             public void onError(String error) {
-                Log.e(TAG, "Failed to enable system overlay: " + error);
-                if (callback != null) {
-                    callback.onError("Failed to enable overlay: " + error);
-                }
+                if (callback != null) callback.onError("Failed to enable overlay: " + error);
             }
         });
     }
 
     public void enableScreenCapture(OperationCallback callback) {
         if (!isReady()) {
-            if (callback != null) {
-                callback.onError("Shizuku permissions not available");
-            }
+            if (callback != null) callback.onError("Shizuku permissions not available");
             return;
         }
 
@@ -117,27 +107,19 @@ public class PrivilegedOperations {
         shizukuHelper.executeCommand(command, new ShizukuHelper.CommandCallback() {
             @Override
             public void onSuccess(String result) {
-                Log.d(TAG, "Screen capture enabled successfully");
-                if (callback != null) {
-                    callback.onSuccess("Screen capture enabled");
-                }
+                if (callback != null) callback.onSuccess("Screen capture enabled");
             }
 
             @Override
             public void onError(String error) {
-                Log.e(TAG, "Failed to enable screen capture: " + error);
-                if (callback != null) {
-                    callback.onError("Failed to enable capture: " + error);
-                }
+                if (callback != null) callback.onError("Failed to enable capture: " + error);
             }
         });
     }
 
     public void optimizeGamePerformance(OperationCallback callback) {
         if (!isReady()) {
-            if (callback != null) {
-                callback.onError("Shizuku permissions not available");
-            }
+            if (callback != null) callback.onError("Shizuku permissions not available");
             return;
         }
 
@@ -154,22 +136,18 @@ public class PrivilegedOperations {
 
     private void executeMultipleCommands(String[] commands, int index, OperationCallback callback) {
         if (index >= commands.length) {
-            if (callback != null) {
-                callback.onSuccess("Performance optimization completed");
-            }
+            if (callback != null) callback.onSuccess("Performance optimization completed");
             return;
         }
 
         shizukuHelper.executeCommand(commands[index], new ShizukuHelper.CommandCallback() {
             @Override
             public void onSuccess(String result) {
-                Log.d(TAG, "Command " + (index + 1) + " executed successfully");
                 executeMultipleCommands(commands, index + 1, callback);
             }
 
             @Override
             public void onError(String error) {
-                Log.w(TAG, "Command " + (index + 1) + " failed: " + error);
                 executeMultipleCommands(commands, index + 1, callback);
             }
         });
@@ -177,9 +155,7 @@ public class PrivilegedOperations {
 
     public void enableDeveloperOptions(OperationCallback callback) {
         if (!isReady()) {
-            if (callback != null) {
-                callback.onError("Shizuku permissions not available");
-            }
+            if (callback != null) callback.onError("Shizuku permissions not available");
             return;
         }
 
@@ -188,27 +164,19 @@ public class PrivilegedOperations {
         shizukuHelper.executeCommand(command, new ShizukuHelper.CommandCallback() {
             @Override
             public void onSuccess(String result) {
-                Log.d(TAG, "Developer options enabled");
-                if (callback != null) {
-                    callback.onSuccess("Developer options enabled");
-                }
+                if (callback != null) callback.onSuccess("Developer options enabled");
             }
 
             @Override
             public void onError(String error) {
-                Log.e(TAG, "Failed to enable developer options: " + error);
-                if (callback != null) {
-                    callback.onError("Failed to enable options: " + error);
-                }
+                if (callback != null) callback.onError("Failed to enable options: " + error);
             }
         });
     }
 
     public void setHighPerformanceMode(OperationCallback callback) {
         if (!isReady()) {
-            if (callback != null) {
-                callback.onError("Shizuku permissions not available");
-            }
+            if (callback != null) callback.onError("Shizuku permissions not available");
             return;
         }
 
@@ -224,9 +192,7 @@ public class PrivilegedOperations {
 
     public void disableGameOptimizations(OperationCallback callback) {
         if (!isReady()) {
-            if (callback != null) {
-                callback.onError("Shizuku permissions not available");
-            }
+            if (callback != null) callback.onError("Shizuku permissions not available");
             return;
         }
 
@@ -235,27 +201,19 @@ public class PrivilegedOperations {
         shizukuHelper.executeCommand(command, new ShizukuHelper.CommandCallback() {
             @Override
             public void onSuccess(String result) {
-                Log.d(TAG, "Game optimizations disabled");
-                if (callback != null) {
-                    callback.onSuccess("Game optimizations disabled");
-                }
+                if (callback != null) callback.onSuccess("Game optimizations disabled");
             }
 
             @Override
             public void onError(String error) {
-                Log.e(TAG, "Failed to disable game optimizations: " + error);
-                if (callback != null) {
-                    callback.onError("Failed to disable optimizations: " + error);
-                }
+                if (callback != null) callback.onError("Failed to disable optimizations: " + error);
             }
         });
     }
 
     public void grantAllPermissions(OperationCallback callback) {
         if (!isReady()) {
-            if (callback != null) {
-                callback.onError("Shizuku permissions not available");
-            }
+            if (callback != null) callback.onError("Shizuku permissions not available");
             return;
         }
 
@@ -275,22 +233,19 @@ public class PrivilegedOperations {
 
     private void grantPermissions(String packageName, String[] permissions, int index, OperationCallback callback) {
         if (index >= permissions.length) {
-            if (callback != null) {
-                callback.onSuccess("All permissions granted");
-            }
+            if (callback != null) callback.onSuccess("All permissions granted");
             return;
         }
 
-        shizukuHelper.grantPermission(packageName, permissions[index], new ShizukuHelper.CommandCallback() {
+        String command = "pm grant " + packageName + " " + permissions[index];
+        shizukuHelper.executeCommand(command, new ShizukuHelper.CommandCallback() {
             @Override
             public void onSuccess(String result) {
-                Log.d(TAG, "Permission granted: " + permissions[index]);
                 grantPermissions(packageName, permissions, index + 1, callback);
             }
 
             @Override
             public void onError(String error) {
-                Log.w(TAG, "Failed to grant permission " + permissions[index] + ": " + error);
                 grantPermissions(packageName, permissions, index + 1, callback);
             }
         });
