@@ -38,7 +38,7 @@ public class AimbotManager {
 
     public int frameCount = 0;
     public float maxDebugConf = 0f;
-    public int modelType = 0;
+    public String modelType = "";
 
     private float pad_x = 0;
     private float pad_y = 0;
@@ -110,7 +110,7 @@ public class AimbotManager {
 
         int[] inShape = tfliteInterpreter.getInputTensor(0).shape();
         int[] outShape = tfliteInterpreter.getOutputTensor(0).shape();
-        modelType = tfliteInterpreter.getInputTensor(0).dataType(); // 1=FLOAT32, 3=UINT8
+        modelType = tfliteInterpreter.getInputTensor(0).dataType().name(); // FLOAT32 or UINT8
         
         Log.d(TAG, "IN: " + java.util.Arrays.toString(inShape) + " OUT: " + java.util.Arrays.toString(outShape) + " TYPE: " + modelType);
     }
@@ -204,12 +204,13 @@ public class AimbotManager {
 
         int[] inShape = tfliteInterpreter.getInputTensor(0).shape();
         boolean nchw = (inShape.length == 4 && inShape[1] == 3);
+        boolean isUint8 = modelType.equals("UINT8");
 
         ByteBuffer buffer = ByteBuffer.allocateDirect(1 * INPUT_SIZE * INPUT_SIZE * 3 * 4);
         buffer.order(ByteOrder.nativeOrder());
 
         float scale = 1.0f / 255.0f; 
-        if (modelType == 3) scale = 1.0f; // If UINT8, don't scale (handled below)
+        if (isUint8) scale = 1.0f; 
 
         if (nchw) {
             for (int c = 0; c < 3; c++) {
@@ -226,7 +227,7 @@ public class AimbotManager {
                         channelVal = (c == 0 ? b : c == 1 ? g : r);
                     }
                     
-                    if (modelType == 3) {
+                    if (isUint8) {
                         buffer.put((byte) channelVal);
                     } else {
                         buffer.putFloat(channelVal * scale);
@@ -240,7 +241,7 @@ public class AimbotManager {
                 int g = (p >> 8) & 0xFF;
                 int b = p & 0xFF;
                 
-                if (modelType == 3) {
+                if (isUint8) {
                     buffer.put((byte) (IS_BGR ? b : r));
                     buffer.put((byte) g);
                     buffer.put((byte) (IS_BGR ? r : b));
@@ -303,19 +304,16 @@ public class AimbotManager {
             float w  = channelFirst ? out[2][i] : out[i][2];
             float h  = channelFirst ? out[3][i] : out[i][3];
 
-            // FIX: Check if coordinates are normalized (0 to 1) before subtracting padding
             if (cx <= 2f && cy <= 2f && w <= 2f && h <= 2f) {
                 cx *= INPUT_SIZE; cy *= INPUT_SIZE;
                 w  *= INPUT_SIZE; h  *= INPUT_SIZE;
             }
 
-            // Un-letterbox
             cx = (cx - pad_x) / scale_factor;
             cy = (cy - pad_y) / scale_factor;
             w = w / scale_factor;
             h = h / scale_factor;
 
-            // Scale to real screen size
             float sx = (float) screenW / orig_image_w;
             float sy = (float) screenH / orig_image_h;
 
