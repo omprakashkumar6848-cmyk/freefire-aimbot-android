@@ -78,6 +78,11 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
         });
         overlayView.addView(shootBtn);
 
+        Button dumpBtn = new Button(this);
+        dumpBtn.setText("DUMP TOUCH");
+        dumpBtn.setOnClickListener(v -> ShizukuHelper.getInstance().dumpTouchEvents());
+        overlayView.addView(dumpBtn);
+
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.WRAP_CONTENT,
