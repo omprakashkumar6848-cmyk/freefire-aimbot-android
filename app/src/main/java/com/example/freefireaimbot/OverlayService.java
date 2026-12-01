@@ -92,46 +92,33 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
     }
 
     private void createOverlayView() {
+        private void createOverlayView() {
         overlayView = new LinearLayout(this);
-        overlayView.setOrientation(LinearLayout.VERTICAL);
-        overlayView.setBackgroundColor(Color.parseColor("#AA000000"));
-        overlayView.setPadding(30, 30, 30, 30);
+        overlayView.setOrientation(LinearLayout.HORIZONTAL);
+        overlayView.setBackgroundColor(Color.parseColor("#88000000"));
+        overlayView.setPadding(20, 10, 20, 10);
 
         statusText = new TextView(this);
-        statusText.setText("Aimbot: INACTIVE\nFrames: 0\nMaxConf: 0.000\nType: 0");
+        statusText.setText("AIM: OFF");
         statusText.setTextColor(Color.WHITE);
-        statusText.setTextSize(14);
-        overlayView.addView(statusText);
-
-        LinearLayout buttonLayout = new LinearLayout(this);
-        buttonLayout.setOrientation(LinearLayout.HORIZONTAL);
-
-        Button toggleButton = new Button(this);
-        toggleButton.setText("AIM");
-        toggleButton.setOnClickListener(v -> {
+        statusText.setTextSize(16f);
+        statusText.setGravity(Gravity.CENTER);
+        statusText.setPadding(20, 10, 20, 10);
+        
+        statusText.setOnClickListener(v -> {
             if (aimbotManager != null) {
                 boolean isActive = aimbotManager.toggleAimbot();
-                if (isActive && targetOverlay != null) targetOverlay.show();
-                else if (targetOverlay != null) targetOverlay.hide();
+                if (isActive) {
+                    statusText.setText("AIM: ON");
+                    if (targetOverlay != null) targetOverlay.show();
+                } else {
+                    statusText.setText("AIM: OFF");
+                    if (targetOverlay != null) targetOverlay.hide();
+                }
             }
         });
-        buttonLayout.addView(toggleButton);
 
-        Button settingsButton = new Button(this);
-        settingsButton.setText("SET");
-        settingsButton.setOnClickListener(v -> {
-            Intent intent = new Intent(this, SettingsActivity.class);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(intent);
-        });
-        buttonLayout.addView(settingsButton);
-
-        Button recordButton = new Button(this);
-        recordButton.setText("REC");
-        recordButton.setOnClickListener(v -> ScreenRecorder.getInstance().toggleRecording());
-        buttonLayout.addView(recordButton);
-
-        overlayView.addView(buttonLayout);
+        overlayView.addView(statusText);
 
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT,
