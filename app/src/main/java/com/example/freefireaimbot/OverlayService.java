@@ -140,5 +140,11 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
 
     @Override
     public void onError(String error) {
+        // Handle error
+    }
+
+    @Override
+    public void onDebug(String msg) {
+        android.util.Log.d("OverlayService", msg);
     }
 }
