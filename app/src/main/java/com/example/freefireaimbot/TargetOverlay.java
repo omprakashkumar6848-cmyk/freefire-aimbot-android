@@ -13,14 +13,10 @@ import android.view.WindowManager;
 import java.util.List;
 
 public class TargetOverlay extends View {
-    private static final String TAG = "TargetOverlay";
-
     private Paint targetPaint;
-    private Paint crosshairPaint;
     private Paint textPaint;
     private List<AimbotManager.DetectedObject> targets;
     private boolean showTargets = true;
-    private boolean showCrosshair = false;
 
     private WindowManager windowManager;
     private WindowManager.LayoutParams layoutParams;
@@ -39,12 +35,6 @@ public class TargetOverlay extends View {
         targetPaint.setStrokeWidth(3f);
         targetPaint.setAntiAlias(true);
 
-        crosshairPaint = new Paint();
-        crosshairPaint.setColor(Color.GREEN);
-        crosshairPaint.setStyle(Paint.Style.STROKE);
-        crosshairPaint.setStrokeWidth(2f);
-        crosshairPaint.setAntiAlias(true);
-
         textPaint = new Paint();
         textPaint.setColor(Color.WHITE);
         textPaint.setTextSize(24f);
@@ -54,7 +44,6 @@ public class TargetOverlay extends View {
 
     private void setupWindowManager(Context context) {
         windowManager = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
-
         layoutParams = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.MATCH_PARENT,
@@ -72,26 +61,9 @@ public class TargetOverlay extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
-
-        if (showCrosshair) {
-            drawCrosshair(canvas);
-        }
-
         if (showTargets && targets != null) {
             drawTargets(canvas);
         }
-    }
-
-    private void drawCrosshair(Canvas canvas) {
-        int centerX = getWidth() / 2;
-        int centerY = getHeight() / 2;
-        int crosshairSize = 20;
-
-        canvas.drawLine(centerX - crosshairSize, centerY,
-                centerX + crosshairSize, centerY, crosshairPaint);
-        canvas.drawLine(centerX, centerY - crosshairSize,
-                centerX, centerY + crosshairSize, crosshairPaint);
-        canvas.drawCircle(centerX, centerY, 3f, crosshairPaint);
     }
 
     private void drawTargets(Canvas canvas) {
@@ -115,45 +87,17 @@ public class TargetOverlay extends View {
                     Math.pow(centerX - screenCenterX, 2) + Math.pow(centerY - screenCenterY, 2)
             );
 
-            // Only draw text for up to 3 closest targets
-            if (distance < 300 && textCount < 3) {
-                Paint linePaint = new Paint(crosshairPaint);
-                linePaint.setAlpha(128);
-                canvas.drawLine(screenCenterX, screenCenterY, centerX, centerY, linePaint);
-                
+            if (distance < 400 && textCount < 3) {
                 String targetInfo = String.format("%s (%.0f%%)", target.label, target.confidence * 100);
                 canvas.drawText(targetInfo, left, top - 10, textPaint);
-
-                String distanceText = String.format("Dist: %.0fpx", distance);
-                canvas.drawText(distanceText, left, bottom + 25, textPaint);
                 textCount++;
             }
         }
     }
 
-        public void updateTargets(List<AimbotManager.DetectedObject> newTargets) {
+    public void updateTargets(List<AimbotManager.DetectedObject> newTargets) {
         this.targets = newTargets;
-        postInvalidate(); // <--- YEH CHANGE KAR
-    }
-
-    public void setShowTargets(boolean show) {
-        this.showTargets = show;
-        invalidate();
-    }
-
-    public void setShowCrosshair(boolean show) {
-        this.showCrosshair = show;
-        invalidate();
-    }
-
-    public void setTargetColor(int color) {
-        targetPaint.setColor(color);
-        invalidate();
-    }
-
-    public void setCrosshairColor(int color) {
-        crosshairPaint.setColor(color);
-        invalidate();
+        postInvalidate();
     }
 
     public void show() {
@@ -161,9 +105,7 @@ public class TargetOverlay extends View {
             try {
                 windowManager.addView(this, layoutParams);
                 isAttached = true;
-            } catch (Exception e) {
-                android.util.Log.e(TAG, "Error showing target overlay", e);
-            }
+            } catch (Exception e) {}
         }
     }
 
@@ -172,41 +114,52 @@ public class TargetOverlay extends View {
             try {
                 windowManager.removeView(this);
                 isAttached = false;
-            } catch (Exception e) {
-                android.util.Log.e(TAG, "Error hiding target overlay", e);
-            }
+            } catch (Exception e) {}
         }
     }
 
-    public boolean isShowing() {
-        return isAttached;
-    }
+    public boolean isShowing() { return isAttached; }
 
     public AimbotManager.DetectedObject getClosestTarget() {
-        if (targets == null || targets.isEmpty()) {
-            return null;
-        }
-
+        if (targets == null || targets.isEmpty()) return null;
         float screenCenterX = getWidth() / 2f;
         float screenCenterY = getHeight() / 2f;
-
         AimbotManager.DetectedObject closestTarget = null;
         float minDistance = Float.MAX_VALUE;
 
         for (AimbotManager.DetectedObject target : targets) {
-            float targetCenterX = target.x + target.width / 2;
-            float targetCenterY = target.y + target.height / 2;
-
-            float distance = (float) Math.sqrt(
-                    Math.pow(targetCenterX - screenCenterX, 2) +
-                    Math.pow(targetCenterY - screenCenterY, 2)
-            );
-
+            float targetX = target.x + (target.width / 2);
+            float targetY = target.y + (target.height * 0.15f); // HEADSHOT LOGIC
+            float distance = (float) Math.sqrt(Math.pow(targetX - screenCenterX, 2) + Math.pow(targetY - screenCenterY, 2));
             if (distance < minDistance) {
                 minDistance = distance;
                 closestTarget = target;
             }
         }
         return closestTarget;
+    }
+
+    public void aimAndShoot() {
+        AimbotManager.DetectedObject target = getClosestTarget();
+        if (target == null) return;
+        
+        float screenCenterX = getWidth() / 2f;
+        float screenCenterY = getHeight() / 2f;
+        
+        float headX = target.x + (target.width / 2);
+        float headY = target.y + (target.height * 0.15f);
+
+        float dx = headX - screenCenterX;
+        float dy = headY - screenCenterY;
+
+        if (Math.abs(dx) > 500 || Math.abs(dy) > 500) return;
+
+        // Sensitivity adjust (0.4 - 0.8 works best usually)
+        float speedFactor = 0.5f; 
+        float swipeX = screenCenterX + (dx * speedFactor);
+        float swipeY = screenCenterY + (dy * speedFactor);
+
+        String command = String.format("input swipe %f %f %f %f 20", screenCenterX, screenCenterY, swipeX, swipeY);
+        ShizukuHelper.executeCommand(command);
     }
 }
