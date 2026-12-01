@@ -123,9 +123,9 @@ public class AimbotManager {
         DisplayMetrics metrics = new DisplayMetrics();
         display.getMetrics(metrics);
 
-        imageReader = ImageReader.newInstance(
-                metrics.widthPixels,
-                metrics.heightPixels,
+                imageReader = ImageReader.newInstance(
+                1280, 
+                720, 
                 PixelFormat.RGBA_8888,
                 2
         );
