@@ -8,16 +8,14 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.os.Build;
-import android.os.Handler;
 import android.os.IBinder;
-import android.os.Looper;
 import android.view.Gravity;
 import android.view.WindowManager;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.core.app.NotificationCompat;
-
 import java.util.List;
 
 public class OverlayService extends Service implements AimbotManager.AimbotCallback {
@@ -25,63 +23,32 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
     private LinearLayout overlayView;
     private boolean isOverlayVisible = false;
     private TextView statusText;
-
     private AimbotManager aimbotManager;
     private TargetOverlay targetOverlay;
     private static final String CHANNEL_ID = "OverlayServiceChannel";
 
-    private Handler uiHandler;
-    private Runnable statusUpdater;
-
     @Override
     public void onCreate() {
         super.onCreate();
-
         createNotificationChannel();
         Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle("Free Fire Aimbot")
-                .setContentText("Aimbot is running")
-                .setSmallIcon(android.R.drawable.ic_menu_camera)
-                .build();
+                .setContentTitle("Free Fire Aimbot").setContentText("Running")
+                .setSmallIcon(android.R.drawable.ic_menu_camera).build();
         startForeground(1, notification);
 
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
-
-        try {
-            aimbotManager = AimbotManager.getInstance();
-            aimbotManager.initialize(this, this);
-        } catch (Exception e) {
-            Toast.makeText(this, "AimbotManager failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
-        }
-
+        aimbotManager = AimbotManager.getInstance();
+        aimbotManager.initialize(this, this);
         createOverlayView();
 
-        try {
-            targetOverlay = new TargetOverlay(this);
-        } catch (Exception e) {
-            Toast.makeText(this, "TargetOverlay failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
-        }
-
-        // DEBUG: Status updater (chhupa hua hai, sirf AIM button dikhega)
-        uiHandler = new Handler(Looper.getMainLooper());
-        statusUpdater = new Runnable() {
-            @Override
-            public void run() {
-                if (statusText != null && aimbotManager != null && aimbotManager.isActive()) {
-                    statusText.setText("AIM: ON (" + aimbotManager.frameCount + ")");
-                }
-                uiHandler.postDelayed(this, 1000);
-            }
-        };
-        uiHandler.post(statusUpdater);
+        targetOverlay = new TargetOverlay(this);
+        ShizukuHelper.init();
     }
 
     private void createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel serviceChannel = new NotificationChannel(
-                    CHANNEL_ID, "Overlay Service Channel", NotificationManager.IMPORTANCE_DEFAULT);
-            NotificationManager manager = getSystemService(NotificationManager.class);
-            if (manager != null) manager.createNotificationChannel(serviceChannel);
+            NotificationChannel serviceChannel = new NotificationChannel(CHANNEL_ID, "Overlay Service", NotificationManager.IMPORTANCE_DEFAULT);
+            getSystemService(NotificationManager.class).createNotificationChannel(serviceChannel);
         }
     }
 
@@ -95,39 +62,31 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
         statusText.setText("AIM: OFF");
         statusText.setTextColor(Color.WHITE);
         statusText.setTextSize(16f);
-        statusText.setGravity(Gravity.CENTER);
         statusText.setPadding(20, 10, 20, 10);
         
         statusText.setOnClickListener(v -> {
-            if (aimbotManager != null) {
-                boolean isActive = aimbotManager.toggleAimbot();
-                if (isActive) {
-                    statusText.setText("AIM: ON");
-                    if (targetOverlay != null) targetOverlay.show();
-                } else {
-                    statusText.setText("AIM: OFF");
-                    if (targetOverlay != null) targetOverlay.hide();
-                }
-            }
+            boolean isActive = aimbotManager.toggleAimbot();
+            statusText.setText(isActive ? "AIM: ON" : "AIM: OFF");
+            if (isActive) targetOverlay.show();
+            else targetOverlay.hide();
         });
 
+        Button shootBtn = new Button(this);
+        shootBtn.setText("SHOOT");
+        shootBtn.setOnClickListener(v -> targetOverlay.aimAndShoot());
+
         overlayView.addView(statusText);
+        overlayView.addView(shootBtn);
 
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
-                WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.WRAP_CONTENT,
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ?
-                        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY :
-                        WindowManager.LayoutParams.TYPE_PHONE,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE |
-                        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL |
-                        WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
+                WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
                 PixelFormat.TRANSLUCENT
         );
 
         params.gravity = Gravity.TOP | Gravity.LEFT;
         params.x = 100; params.y = 100;
-
         windowManager.addView(overlayView, params);
         isOverlayVisible = true;
     }
@@ -138,28 +97,15 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
     @Override
     public void onDestroy() {
         super.onDestroy();
-        if (uiHandler != null && statusUpdater != null) uiHandler.removeCallbacks(statusUpdater);
         if (isOverlayVisible && overlayView != null) windowManager.removeView(overlayView);
         if (targetOverlay != null && targetOverlay.isShowing()) targetOverlay.hide();
         if (aimbotManager != null) aimbotManager.cleanup();
     }
 
-    @Override
-    public IBinder onBind(Intent intent) { return null; }
-
-    @Override
-    public void onTargetDetected(List<AimbotManager.DetectedObject> targets) {
+    @Override public IBinder onBind(Intent intent) { return null; }
+    @Override public void onTargetDetected(List<AimbotManager.DetectedObject> targets) {
         if (targetOverlay != null) targetOverlay.updateTargets(targets);
     }
-
-    @Override
-    public void onError(String error) {
-        Toast.makeText(this, "Aimbot error: " + error, Toast.LENGTH_SHORT).show();
-    }
-
-    @Override
-    public void onDebug(String msg) {
-        new Handler(Looper.getMainLooper()).post(() ->
-                Toast.makeText(OverlayService.this, msg, Toast.LENGTH_LONG).show());
-    }
+    @Override public void onError(String error) {}
+    @Override public void onDebug(String msg) {}
 }
