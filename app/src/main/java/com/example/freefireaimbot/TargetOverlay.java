@@ -9,6 +9,7 @@ import android.graphics.Rect;
 import android.os.Build;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.Toast;
 
 import java.util.List;
 
@@ -129,7 +130,7 @@ public class TargetOverlay extends View {
 
         for (AimbotManager.DetectedObject target : targets) {
             float targetX = target.x + (target.width / 2);
-            float targetY = target.y + (target.height * 0.15f); // HEADSHOT LOGIC
+            float targetY = target.y + (target.height * 0.15f); 
             float distance = (float) Math.sqrt(Math.pow(targetX - screenCenterX, 2) + Math.pow(targetY - screenCenterY, 2));
             if (distance < minDistance) {
                 minDistance = distance;
@@ -141,8 +142,16 @@ public class TargetOverlay extends View {
 
     public void aimAndShoot() {
         AimbotManager.DetectedObject target = getClosestTarget();
-        if (target == null) return;
+        if (target == null) {
+            Toast.makeText(getContext(), "No Target Detected", Toast.LENGTH_SHORT).show();
+            return;
+        }
         
+        if (!ShizukuHelper.getInstance().hasPermission()) {
+            Toast.makeText(getContext(), "Shizuku Permission Not Granted", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
         float screenCenterX = getWidth() / 2f;
         float screenCenterY = getHeight() / 2f;
         
@@ -152,14 +161,27 @@ public class TargetOverlay extends View {
         float dx = headX - screenCenterX;
         float dy = headY - screenCenterY;
 
-        if (Math.abs(dx) > 500 || Math.abs(dy) > 500) return;
+        if (Math.abs(dx) > 500 || Math.abs(dy) > 500) {
+            Toast.makeText(getContext(), "Target Too Far: " + (int)dx + ", " + (int)dy, Toast.LENGTH_SHORT).show();
+            return;
+        }
 
-        // Sensitivity adjust (0.4 - 0.8 works best usually)
         float speedFactor = 0.5f; 
         float swipeX = screenCenterX + (dx * speedFactor);
         float swipeY = screenCenterY + (dy * speedFactor);
 
         String command = String.format("input swipe %f %f %f %f 20", screenCenterX, screenCenterY, swipeX, swipeY);
-        ShizukuHelper.getInstance().executeCommand(command, null);
+        
+        Toast.makeText(getContext(), "Shooting: " + command, Toast.LENGTH_SHORT).show();
+        
+        ShizukuHelper.getInstance().executeCommand(command, new ShizukuHelper.CommandCallback() {
+            @Override
+            public void onSuccess(String result) {}
+
+            @Override
+            public void onError(String error) {
+                Toast.makeText(getContext(), "Shizuku Error: " + error, Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 }
