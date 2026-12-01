@@ -40,14 +40,11 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
 
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
         
-        // Initialize AimbotManager (will not crash now)
         aimbotManager = AimbotManager.getInstance();
         aimbotManager.initialize(this, this);
 
-        // Create UI
         createOverlayView();
         
-        // Initialize TargetOverlay
         targetOverlay = new TargetOverlay(this);
         ShizukuHelper.getInstance().initialize(this, null);
     }
