@@ -105,7 +105,7 @@ public class ScreenRecorder {
         }
     }
 
-    public void startRecording() {
+        public void startRecording() {
         if (isRecording) {
             Log.w(TAG, "Recording already in progress");
             return;
@@ -121,9 +121,9 @@ public class ScreenRecorder {
 
         try {
             setupMediaRecorder();
-            setupVirtualDisplay();
+            // setupVirtualDisplay();  <--- ISKO COMMENT KAR DE
+            // mediaRecorder.start();  <--- ISKO BHI COMMENT KAR DE
 
-            mediaRecorder.start();
             isRecording = true;
 
             Log.d(TAG, "Screen recording started: " + outputFilePath);
