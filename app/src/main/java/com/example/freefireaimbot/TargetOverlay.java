@@ -160,6 +160,6 @@ public class TargetOverlay extends View {
         float swipeY = screenCenterY + (dy * speedFactor);
 
         String command = String.format("input swipe %f %f %f %f 20", screenCenterX, screenCenterY, swipeX, swipeY);
-        ShizukuHelper.executeCommand(command);
+        ShizukuHelper.getInstance().executeCommand(command, null);
     }
 }
