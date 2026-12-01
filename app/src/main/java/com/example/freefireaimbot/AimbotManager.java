@@ -50,7 +50,7 @@ public class AimbotManager {
     private List<DetectedObject> detectedObjects = new ArrayList<>();
     private AimbotCallback callback;
     
-    private int frameSkipCounter = 0; // Frame skipping variable
+    private int frameSkipCounter = 0;
 
     public interface AimbotCallback {
         void onTargetDetected(List<DetectedObject> targets);
@@ -136,7 +136,7 @@ public class AimbotManager {
         Image image = reader.acquireLatestImage();
         if (image != null) {
             frameSkipCounter++;
-            if (frameSkipCounter % 2 == 0) { // Skip every 2nd frame for speed
+            if (frameSkipCounter % 3 == 0) { // Har 3rd frame process karega
                 try {
                     processImage(image);
                 } catch (Exception e) {
@@ -166,14 +166,14 @@ public class AimbotManager {
         
         float scale = isUint8 ? 1.0f : 1.0f / 255.0f; 
 
-        // Fast Direct Processing
         if (nchw) {
             for (int c = 0; c < 3; c++) {
                 for (int y = 0; y < INPUT_SIZE; y++) {
                     int srcY = (y * imageHeight) / INPUT_SIZE;
+                    int rowOffset = srcY * rowStride;
                     for (int x = 0; x < INPUT_SIZE; x++) {
                         int srcX = (x * imageWidth) / INPUT_SIZE;
-                        int offset = srcY * rowStride + srcX * pixelStride;
+                        int offset = rowOffset + srcX * pixelStride;
                         if (offset < buffer.capacity() - 3) {
                             int val = buffer.get(offset + c) & 0xFF;
                             if (isUint8) input.put((byte) val);
@@ -185,9 +185,10 @@ public class AimbotManager {
         } else {
             for (int y = 0; y < INPUT_SIZE; y++) {
                 int srcY = (y * imageHeight) / INPUT_SIZE;
+                int rowOffset = srcY * rowStride;
                 for (int x = 0; x < INPUT_SIZE; x++) {
                     int srcX = (x * imageWidth) / INPUT_SIZE;
-                    int offset = srcY * rowStride + srcX * pixelStride;
+                    int offset = rowOffset + srcX * pixelStride;
                     if (offset < buffer.capacity() - 3) {
                         if (isUint8) {
                             input.put(buffer.get(offset));
@@ -248,7 +249,6 @@ public class AimbotManager {
             if (maxScore > maxDebugConf) maxDebugConf = maxScore;
 
             if (maxScore < CONFIDENCE_THRESHOLD) continue;
-            
             if (maxClassIdx != 0) continue; // ONLY ENEMY
 
             float cx = channelFirst ? out[0][i] : out[i][0];
