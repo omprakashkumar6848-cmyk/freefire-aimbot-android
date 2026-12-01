@@ -15,12 +15,10 @@ import android.view.WindowManager;
 
 import org.tensorflow.lite.Interpreter;
 import org.tensorflow.lite.support.common.FileUtil;
-import org.tensorflow.lite.support.image.ImageProcessor;
-import org.tensorflow.lite.support.image.TensorImage;
-import org.tensorflow.lite.support.image.ops.ResizeOp;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -30,12 +28,12 @@ public class AimbotManager {
     private static final String TAG = "AimbotManager";
     private static final String MODEL_FILE = "object_detection_model.tflite";
     private static final int INPUT_SIZE = 640;
-    private static final float CONFIDENCE_THRESHOLD = 0.5f;
+    private static final float CONFIDENCE_THRESHOLD = 0.25f; // Changed from 0.5
+    private static final float NMS_IOU_THRESHOLD = 0.45f;
 
     private static AimbotManager instance;
     private Context context;
     private Interpreter tfliteInterpreter;
-    private ImageProcessor imageProcessor;
     private boolean isActive = false;
     private boolean isInitialized = false;
 
@@ -50,6 +48,7 @@ public class AimbotManager {
     public interface AimbotCallback {
         void onTargetDetected(List<DetectedObject> targets);
         void onError(String error);
+        void onDebug(String msg); // NEW
     }
 
     public static class DetectedObject {
@@ -70,27 +69,21 @@ public class AimbotManager {
     private AimbotManager() {}
 
     public static synchronized AimbotManager getInstance() {
-        if (instance == null) {
-            instance = new AimbotManager();
-        }
+        if (instance == null) instance = new AimbotManager();
         return instance;
     }
 
     public void initialize(Context context, AimbotCallback callback) {
         this.context = context;
         this.callback = callback;
-
         try {
             initializeTensorFlowLite();
-            setupImageProcessor();
             setupScreenCapture();
             isInitialized = true;
-            Log.d(TAG, "AimbotManager initialized successfully");
+            Log.d(TAG, "AimbotManager initialized");
         } catch (Exception e) {
-            Log.e(TAG, "Failed to initialize AimbotManager", e);
-            if (callback != null) {
-                callback.onError("Initialization failed: " + e.getMessage());
-            }
+            Log.e(TAG, "init failed", e);
+            if (callback != null) callback.onError("Init failed: " + e.getMessage());
         }
     }
 
@@ -99,18 +92,21 @@ public class AimbotManager {
         Interpreter.Options options = new Interpreter.Options();
         options.setNumThreads(4);
         tfliteInterpreter = new Interpreter(modelBuffer, options);
-        Log.d(TAG, "TensorFlow Lite model loaded successfully");
-    }
 
-    private void setupImageProcessor() {
-        imageProcessor = new ImageProcessor.Builder()
-                .add(new ResizeOp(INPUT_SIZE, INPUT_SIZE, ResizeOp.ResizeMethod.BILINEAR))
-                .build();
+        int[] inShape = tfliteInterpreter.getInputTensor(0).shape();
+        int[] outShape = tfliteInterpreter.getOutputTensor(0).shape();
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("IN:  ").append(java.util.Arrays.toString(inShape));
+        sb.append("\nOUT: ").append(java.util.Arrays.toString(outShape));
+
+        Log.d(TAG, sb.toString());
+        if (callback != null) callback.onDebug(sb.toString());
     }
 
     private void setupScreenCapture() {
-        WindowManager windowManager = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
-        Display display = windowManager.getDefaultDisplay();
+        WindowManager wm = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
+        Display display = wm.getDefaultDisplay();
         DisplayMetrics metrics = new DisplayMetrics();
         display.getMetrics(metrics);
 
@@ -128,33 +124,28 @@ public class AimbotManager {
         imageReader.setOnImageAvailableListener(imageAvailableListener, backgroundHandler);
     }
 
-    private final ImageReader.OnImageAvailableListener imageAvailableListener =
-            new ImageReader.OnImageAvailableListener() {
-                @Override
-                public void onImageAvailable(ImageReader reader) {
-                    if (!isActive) return;
-
-                    Image image = reader.acquireLatestImage();
-                    if (image != null) {
-                        processImage(image);
-                        image.close();
-                    }
-                }
-            };
-
-    private void processImage(Image image) {
-        try {
-            Bitmap bitmap = imageToBitmap(image);
-            TensorImage tensorImage = new TensorImage();
-            tensorImage.load(bitmap);
-            tensorImage = imageProcessor.process(tensorImage);
-            runInference(tensorImage);
-        } catch (Exception e) {
-            Log.e(TAG, "Error processing image", e);
-            if (callback != null) {
-                callback.onError("Error processing: " + e.getMessage());
+    private final ImageReader.OnImageAvailableListener imageAvailableListener = reader -> {
+        if (!isActive) {
+            Image img = reader.acquireLatestImage();
+            if (img != null) img.close();
+            return;
+        }
+        Image image = reader.acquireLatestImage();
+        if (image != null) {
+            try {
+                processImage(image);
+            } catch (Exception e) {
+                Log.e(TAG, "processImage error", e);
+            } finally {
+                image.close();
             }
         }
+    };
+
+    private void processImage(Image image) {
+        Bitmap bitmap = imageToBitmap(image);
+        ByteBuffer input = bitmapToInputBuffer(bitmap);
+        runInference(input);
     }
 
     private Bitmap imageToBitmap(Image image) {
@@ -164,95 +155,186 @@ public class AimbotManager {
         int rowStride = planes[0].getRowStride();
         int rowPadding = rowStride - pixelStride * image.getWidth();
 
-        Bitmap bitmap = Bitmap.createBitmap(
+        Bitmap padded = Bitmap.createBitmap(
                 image.getWidth() + rowPadding / pixelStride,
                 image.getHeight(),
                 Bitmap.Config.ARGB_8888
         );
-        bitmap.copyPixelsFromBuffer(buffer);
+        padded.copyPixelsFromBuffer(buffer);
 
-        return Bitmap.createBitmap(bitmap, 0, 0, image.getWidth(), image.getHeight());
+        Bitmap cropped = Bitmap.createBitmap(padded, 0, 0, image.getWidth(), image.getHeight());
+        Bitmap scaled = Bitmap.createScaledBitmap(cropped, INPUT_SIZE, INPUT_SIZE, true);
+
+        if (cropped != padded) cropped.recycle();
+        padded.recycle();
+        return scaled;
     }
 
-    private void runInference(TensorImage tensorImage) {
+    private ByteBuffer bitmapToInputBuffer(Bitmap bitmap) {
+        int[] pixels = new int[INPUT_SIZE * INPUT_SIZE];
+        bitmap.getPixels(pixels, 0, INPUT_SIZE, 0, 0, INPUT_SIZE, INPUT_SIZE);
+
+        int[] inShape = tfliteInterpreter.getInputTensor(0).shape();
+        boolean nchw = (inShape.length == 4 && inShape[1] == 3);
+        boolean nhwc = (inShape.length == 4 && inShape[3] == 3);
+
+        int bytesPerChannel = 4; // float32
+        ByteBuffer buffer = ByteBuffer.allocateDirect(1 * INPUT_SIZE * INPUT_SIZE * 3 * bytesPerChannel);
+        buffer.order(ByteOrder.nativeOrder());
+
+        float scale = 1.0f / 255.0f; // Ultralytics tflite expects 0.0 - 1.0
+
+        if (nchw) {
+            for (int c = 0; c < 3; c++) {
+                for (int i = 0; i < INPUT_SIZE * INPUT_SIZE; i++) {
+                    int p = pixels[i];
+                    int r = (p >> 16) & 0xFF;
+                    int g = (p >> 8) & 0xFF;
+                    int b = p & 0xFF;
+                    float v = (c == 0 ? r : c == 1 ? g : b) * scale;
+                    buffer.putFloat(v);
+                }
+            }
+        } else if (nhwc) {
+            for (int i = 0; i < INPUT_SIZE * INPUT_SIZE; i++) {
+                int p = pixels[i];
+                float r = ((p >> 16) & 0xFF) * scale;
+                float g = ((p >> 8) & 0xFF) * scale;
+                float b = (p & 0xFF) * scale;
+                buffer.putFloat(r);
+                buffer.putFloat(g);
+                buffer.putFloat(b);
+            }
+        } else {
+            Log.e(TAG, "Unexpected input shape: " + java.util.Arrays.toString(inShape));
+        }
+
+        buffer.rewind();
+        return buffer;
+    }
+
+    private void runInference(ByteBuffer input) {
         int[] shape = tfliteInterpreter.getOutputTensor(0).shape();
-        int numClasses = shape[1] - 4;
-        int numBoxes = shape[2];
+
+        boolean channelFirst;
+        int numAttrs, numBoxes;
+
+        if (shape[1] < shape[2]) {
+            channelFirst = true;
+            numAttrs = shape[1];
+            numBoxes = shape[2];
+        } else {
+            channelFirst = false;
+            numAttrs = shape[2];
+            numBoxes = shape[1];
+        }
+
+        int numClasses = numAttrs - 4;
+        if (numClasses < 1) {
+            Log.e(TAG, "Bad numClasses: " + numClasses + " from " + java.util.Arrays.toString(shape));
+            return;
+        }
 
         float[][][] output = new float[1][shape[1]][shape[2]];
-        Object[] inputs = {tensorImage.getBuffer()};
-        Map<Integer, Object> outputs = new java.util.HashMap<>();
+        Object[] inputs = { input };
+        Map<Integer, Object> outputs = new HashMap<>();
         outputs.put(0, output);
-
         tfliteInterpreter.runForMultipleInputsOutputs(inputs, outputs);
 
-        processYoloResults(output[0], numClasses, numBoxes);
+        processYoloResults(output[0], numClasses, numBoxes, channelFirst, shape);
     }
 
-    private void processYoloResults(float[][] output, int numClasses, int numBoxes) {
+    private void processYoloResults(float[][] out, int numClasses, int numBoxes,
+                                    boolean channelFirst, int[] shape) {
         detectedObjects.clear();
-        
-        WindowManager windowManager = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
+
+        WindowManager wm = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
         DisplayMetrics metrics = new DisplayMetrics();
-        windowManager.getDefaultDisplay().getMetrics(metrics);
-        int screenWidth = metrics.widthPixels;
-        int screenHeight = metrics.heightPixels;
+        wm.getDefaultDisplay().getMetrics(metrics);
+        int screenW = metrics.widthPixels;
+        int screenH = metrics.heightPixels;
+
+        List<DetectedObject> raw = new ArrayList<>();
 
         for (int i = 0; i < numBoxes; i++) {
-            float maxScore = 0;
-            int maxClassIndex = -1;
-            
+            float maxScore = 0f;
+            int maxClassIdx = -1;
+
             for (int c = 0; c < numClasses; c++) {
-                float score = output[4 + c][i];
+                float score = channelFirst
+                        ? out[4 + c][i]
+                        : out[i][4 + c];
                 if (score > maxScore) {
                     maxScore = score;
-                    maxClassIndex = c;
+                    maxClassIdx = c;
                 }
             }
 
-            if (maxScore > CONFIDENCE_THRESHOLD) {
-                float xCenter = output[0][i];
-                float yCenter = output[1][i];
-                float width = output[2][i];
-                float height = output[3][i];
+            if (maxScore < CONFIDENCE_THRESHOLD) continue;
 
-                float x = xCenter - width / 2;
-                float y = yCenter - height / 2;
+            float cx = channelFirst ? out[0][i] : out[i][0];
+            float cy = channelFirst ? out[1][i] : out[i][1];
+            float w  = channelFirst ? out[2][i] : out[i][2];
+            float h  = channelFirst ? out[3][i] : out[i][3];
 
-                float scaleX = (float) screenWidth / INPUT_SIZE;
-                float scaleY = (float) screenHeight / INPUT_SIZE;
+            if (cx <= 2f && cy <= 2f && w <= 2f && h <= 2f) {
+                cx *= INPUT_SIZE; cy *= INPUT_SIZE;
+                w  *= INPUT_SIZE; h  *= INPUT_SIZE;
+            }
 
-                x = x * scaleX;
-                y = y * scaleY;
-                width = width * scaleX;
-                height = height * scaleY;
+            float sx = (float) screenW / INPUT_SIZE;
+            float sy = (float) screenH / INPUT_SIZE;
 
-                String label = getClassLabel(maxClassIndex);
+            float x = (cx - w / 2f) * sx;
+            float y = (cy - h / 2f) * sy;
+            float bw = w * sx;
+            float bh = h * sy;
 
-                if (isValidTarget(label)) {
-                    DetectedObject obj = new DetectedObject(x, y, width, height, maxScore, label);
-                    detectedObjects.add(obj);
-                }
+            String label = getClassLabel(maxClassIdx);
+            raw.add(new DetectedObject(x, y, bw, bh, maxScore, label));
+        }
+
+        List<DetectedObject> kept = nms(raw, NMS_IOU_THRESHOLD);
+        detectedObjects.addAll(kept);
+
+        if (callback != null && !kept.isEmpty()) {
+            callback.onTargetDetected(new ArrayList<>(kept));
+        }
+    }
+
+    private List<DetectedObject> nms(List<DetectedObject> boxes, float iouThresh) {
+        boxes.sort((a, b) -> Float.compare(b.confidence, a.confidence));
+        List<DetectedObject> keep = new ArrayList<>();
+        boolean[] removed = new boolean[boxes.size()];
+
+        for (int i = 0; i < boxes.size(); i++) {
+            if (removed[i]) continue;
+            DetectedObject a = boxes.get(i);
+            keep.add(a);
+            for (int j = i + 1; j < boxes.size(); j++) {
+                if (removed[j]) continue;
+                if (iou(a, boxes.get(j)) > iouThresh) removed[j] = true;
             }
         }
-
-        if (callback != null && !detectedObjects.isEmpty()) {
-            callback.onTargetDetected(new ArrayList<>(detectedObjects));
-        }
+        return keep;
     }
 
-    private String getClassLabel(int classIndex) {
-        String[] labels = {"head", "body", "person", "enemy"}; 
-        if (classIndex >= 0 && classIndex < labels.length) {
-            return labels[classIndex];
-        }
-        return "unknown";
+    private float iou(DetectedObject a, DetectedObject b) {
+        float ax1 = a.x, ay1 = a.y, ax2 = a.x + a.width, ay2 = a.y + a.height;
+        float bx1 = b.x, by1 = b.y, bx2 = b.x + b.width, by2 = b.y + b.height;
+        float ix1 = Math.max(ax1, bx1), iy1 = Math.max(ay1, by1);
+        float ix2 = Math.min(ax2, bx2), iy2 = Math.min(ay2, by2);
+        float iw = Math.max(0f, ix2 - ix1), ih = Math.max(0f, iy2 - iy1);
+        float inter = iw * ih;
+        float union = (a.width * a.height) + (b.width * b.height) - inter;
+        return union > 0 ? inter / union : 0f;
     }
 
-    private boolean isValidTarget(String label) {
-        return label.equals("person") || label.equals("player") ||
-                label.equals("enemy") || label.equals("character") ||
-                label.equals("head") || label.equals("body");
+    // REPLACE THIS if you have multiple classes (e.g., "head", "body").
+    private String getClassLabel(int idx) {
+        String[] labels = { "enemy" };
+        if (idx >= 0 && idx < labels.length) return labels[idx];
+        return "obj_" + idx;
     }
 
     public boolean toggleAimbot() {
@@ -261,44 +343,40 @@ public class AimbotManager {
         return isActive;
     }
 
-    public boolean isActive() {
-        return isActive;
-    }
-
-    public List<DetectedObject> getDetectedObjects() {
-        return new ArrayList<>(detectedObjects);
-    }
+    public boolean isActive() { return isActive; }
+    public List<DetectedObject> getDetectedObjects() { return new ArrayList<>(detectedObjects); }
 
     public void setMediaProjection(MediaProjection projection) {
         this.mediaProjection = projection;
-        if (imageReader != null) {
-            projection.createVirtualDisplay(
-                    "ScreenCapture",
-                    imageReader.getWidth(),
-                    imageReader.getHeight(),
-                    1,
-                    0,
-                    imageReader.getSurface(),
-                    null,
-                    backgroundHandler
-            );
-        }
+        if (imageReader == null) return;
+
+        DisplayMetrics metrics = new DisplayMetrics();
+        WindowManager wm = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
+        wm.getDefaultDisplay().getMetrics(metrics);
+
+        projection.createVirtualDisplay(
+                "ScreenCapture",
+                imageReader.getWidth(),
+                imageReader.getHeight(),
+                metrics.densityDpi,
+                android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                imageReader.getSurface(),
+                null,
+                backgroundHandler
+        );
     }
 
     public void cleanup() {
         isActive = false;
-        if (tfliteInterpreter != null) tfliteInterpreter.close();
-        if (imageReader != null) imageReader.close();
+        if (tfliteInterpreter != null) { tfliteInterpreter.close(); tfliteInterpreter = null; }
+        if (imageReader != null) { imageReader.close(); imageReader = null; }
         if (backgroundThread != null) {
             backgroundThread.quitSafely();
-            try { backgroundThread.join(); } catch (InterruptedException e) {}
+            try { backgroundThread.join(); } catch (InterruptedException ignored) {}
             backgroundThread = null;
             backgroundHandler = null;
         }
-        if (mediaProjection != null) {
-            mediaProjection.stop();
-            mediaProjection = null;
-        }
+        if (mediaProjection != null) { mediaProjection.stop(); mediaProjection = null; }
         isInitialized = false;
     }
 }
