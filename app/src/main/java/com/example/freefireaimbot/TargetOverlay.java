@@ -131,9 +131,9 @@ public class TargetOverlay extends View {
         }
     }
 
-    public void updateTargets(List<AimbotManager.DetectedObject> newTargets) {
+        public void updateTargets(List<AimbotManager.DetectedObject> newTargets) {
         this.targets = newTargets;
-        invalidate();
+        postInvalidate(); // <--- YEH CHANGE KAR
     }
 
     public void setShowTargets(boolean show) {
