@@ -8,7 +8,9 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.view.Gravity;
 import android.view.WindowManager;
 import android.widget.Button;
@@ -24,7 +26,7 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
     private LinearLayout overlayView;
     private boolean isOverlayVisible = false;
     private TextView statusText;
-    
+
     private AimbotManager aimbotManager;
     private TargetOverlay targetOverlay;
     private static final String CHANNEL_ID = "OverlayServiceChannel";
@@ -32,7 +34,7 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
     @Override
     public void onCreate() {
         super.onCreate();
-        
+
         createNotificationChannel();
         Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setContentTitle("Free Fire Aimbot")
@@ -53,7 +55,7 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
 
         // Create overlays
         createOverlayView();
-        
+
         try {
             targetOverlay = new TargetOverlay(this);
         } catch (Exception e) {
@@ -179,5 +181,12 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
     @Override
     public void onError(String error) {
         Toast.makeText(this, "Aimbot error: " + error, Toast.LENGTH_SHORT).show();
+    }
+
+    @Override
+    public void onDebug(String msg) {
+        new Handler(Looper.getMainLooper()).post(() ->
+                Toast.makeText(OverlayService.this, msg, Toast.LENGTH_LONG).show()
+        );
     }
 }
