@@ -86,13 +86,15 @@ public class ScreenRecorder {
         return null;
     }
 
-    public void setMediaProjection(int resultCode, Intent data) {
+        public void setMediaProjection(int resultCode, Intent data) {
         if (projectionManager != null) {
             mediaProjection = projectionManager.getMediaProjection(resultCode, data);
             Log.d(TAG, "MediaProjection obtained");
+            
+            // YEH LINE:
+            AimbotManager.getInstance().setMediaProjection(mediaProjection);
         }
     }
-
     public boolean toggleRecording() {
         if (isRecording) {
             stopRecording();
