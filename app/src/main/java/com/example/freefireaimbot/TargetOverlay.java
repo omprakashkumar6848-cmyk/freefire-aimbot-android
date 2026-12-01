@@ -95,8 +95,8 @@ public class TargetOverlay extends View {
     }
 
     private void drawTargets(Canvas canvas) {
+        int textCount = 0;
         for (AimbotManager.DetectedObject target : targets) {
-            // FIXED: Coordinates are already in pixels, no need to multiply by getWidth()
             float left = target.x;
             float top = target.y;
             float right = target.x + target.width;
@@ -115,17 +115,19 @@ public class TargetOverlay extends View {
                     Math.pow(centerX - screenCenterX, 2) + Math.pow(centerY - screenCenterY, 2)
             );
 
-            if (distance < 200) {
+            // Only draw text for up to 3 closest targets
+            if (distance < 300 && textCount < 3) {
                 Paint linePaint = new Paint(crosshairPaint);
                 linePaint.setAlpha(128);
                 canvas.drawLine(screenCenterX, screenCenterY, centerX, centerY, linePaint);
+                
+                String targetInfo = String.format("%s (%.0f%%)", target.label, target.confidence * 100);
+                canvas.drawText(targetInfo, left, top - 10, textPaint);
+
+                String distanceText = String.format("Dist: %.0fpx", distance);
+                canvas.drawText(distanceText, left, bottom + 25, textPaint);
+                textCount++;
             }
-
-            String targetInfo = String.format("%s (%.0f%%)", target.label, target.confidence * 100);
-            canvas.drawText(targetInfo, left, top - 10, textPaint);
-
-            String distanceText = String.format("Dist: %.0fpx", distance);
-            canvas.drawText(distanceText, left, bottom + 25, textPaint);
         }
     }
 
@@ -192,7 +194,6 @@ public class TargetOverlay extends View {
         float minDistance = Float.MAX_VALUE;
 
         for (AimbotManager.DetectedObject target : targets) {
-            // FIXED: Already in pixels
             float targetCenterX = target.x + target.width / 2;
             float targetCenterY = target.y + target.height / 2;
 
