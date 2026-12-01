@@ -318,7 +318,7 @@ public class AimbotManager {
     public boolean isActive() { return isActive; }
     public List<DetectedObject> getDetectedObjects() { return new ArrayList<>(detectedObjects); }
 
-    public void setMediaProjection(MediaProjection projection) {
+        public void setMediaProjection(MediaProjection projection) {
         this.mediaProjection = projection;
         if (imageReader == null) return;
 
@@ -337,8 +337,9 @@ public class AimbotManager {
                     null,
                     backgroundHandler
             );
+            if (callback != null) callback.onDebug("VD: BANA (VirtualDisplay Created)");
         } catch (Exception e) {
-            if (callback != null) callback.onError("VirtualDisplay error: " + e.getMessage());
+            if (callback != null) callback.onDebug("VD FAIL: " + e.getMessage());
         }
     }
 
