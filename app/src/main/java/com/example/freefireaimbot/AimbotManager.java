@@ -49,6 +49,8 @@ public class AimbotManager {
 
     private List<DetectedObject> detectedObjects = new ArrayList<>();
     private AimbotCallback callback;
+    
+    private int frameSkipCounter = 0; // Frame skipping variable
 
     public interface AimbotCallback {
         void onTargetDetected(List<DetectedObject> targets);
@@ -133,13 +135,15 @@ public class AimbotManager {
         }
         Image image = reader.acquireLatestImage();
         if (image != null) {
-            try {
-                processImage(image);
-            } catch (Exception e) {
-                Log.e(TAG, "processImage error", e);
-            } finally {
-                image.close();
+            frameSkipCounter++;
+            if (frameSkipCounter % 2 == 0) { // Skip every 2nd frame for speed
+                try {
+                    processImage(image);
+                } catch (Exception e) {
+                    Log.e(TAG, "processImage error", e);
+                }
             }
+            image.close();
         }
     };
 
@@ -244,6 +248,7 @@ public class AimbotManager {
             if (maxScore > maxDebugConf) maxDebugConf = maxScore;
 
             if (maxScore < CONFIDENCE_THRESHOLD) continue;
+            
             if (maxClassIdx != 0) continue; // ONLY ENEMY
 
             float cx = channelFirst ? out[0][i] : out[i][0];
