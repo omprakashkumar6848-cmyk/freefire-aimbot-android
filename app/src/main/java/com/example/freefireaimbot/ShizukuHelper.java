@@ -163,7 +163,7 @@ public class ShizukuHelper {
             injectInputEventMethod.invoke(inputManager, event, 0);
             event.recycle();
 
-                } catch (final Exception e) {
+        } catch (final Exception e) {
             Log.e(TAG, "InputManager inject failed", e);
             Throwable cause = e.getCause() != null ? e.getCause() : e;
             final String err = cause.getClass().getSimpleName() + ": " + cause.getMessage();
@@ -171,6 +171,7 @@ public class ShizukuHelper {
                 android.widget.Toast.makeText(context, "Inject Error: " + err, android.widget.Toast.LENGTH_LONG).show();
             });
         }
+    }
 
     public void enableAccessibilityService(String packageName, CommandCallback callback) {
         String command = "settings put secure enabled_accessibility_services " + packageName;
