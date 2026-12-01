@@ -13,7 +13,6 @@ import android.view.Gravity;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
-import android.widget.TextView;
 import android.widget.Toast;
 import androidx.core.app.NotificationCompat;
 import java.util.List;
@@ -22,7 +21,6 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
     private WindowManager windowManager;
     private LinearLayout overlayView;
     private boolean isOverlayVisible = false;
-    private TextView statusText;
     private AimbotManager aimbotManager;
     private TargetOverlay targetOverlay;
     private static final String CHANNEL_ID = "OverlayServiceChannel";
@@ -54,39 +52,47 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
 
     private void createOverlayView() {
         overlayView = new LinearLayout(this);
-        overlayView.setOrientation(LinearLayout.HORIZONTAL);
+        overlayView.setOrientation(LinearLayout.VERTICAL);
         overlayView.setBackgroundColor(Color.parseColor("#88000000"));
-        overlayView.setPadding(20, 10, 20, 10);
+        overlayView.setPadding(30, 30, 30, 30);
 
-        statusText = new TextView(this);
-        statusText.setText("AIM: OFF");
-        statusText.setTextColor(Color.WHITE);
-        statusText.setTextSize(16f);
-        statusText.setPadding(20, 10, 20, 10);
-        
-        statusText.setOnClickListener(v -> {
-            boolean isActive = aimbotManager.toggleAimbot();
-            statusText.setText(isActive ? "AIM: ON" : "AIM: OFF");
-            if (isActive) targetOverlay.show();
-            else targetOverlay.hide();
+        Button aimBtn = new Button(this);
+        aimBtn.setText("AIM: OFF");
+        aimBtn.setOnClickListener(v -> {
+            if (aimbotManager != null) {
+                boolean isActive = aimbotManager.toggleAimbot();
+                aimBtn.setText(isActive ? "AIM: ON" : "AIM: OFF");
+                if (isActive && targetOverlay != null) targetOverlay.show();
+                else if (targetOverlay != null) targetOverlay.hide();
+            }
         });
+        overlayView.addView(aimBtn);
 
         Button shootBtn = new Button(this);
         shootBtn.setText("SHOOT");
-        shootBtn.setOnClickListener(v -> targetOverlay.aimAndShoot());
-
-        overlayView.addView(statusText);
+        shootBtn.setOnClickListener(v -> {
+            Toast.makeText(this, "Shoot Button Clicked!", Toast.LENGTH_SHORT).show();
+            if(targetOverlay != null) {
+                targetOverlay.aimAndShoot();
+            }
+        });
         overlayView.addView(shootBtn);
 
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
-                WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ?
+                        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY :
+                        WindowManager.LayoutParams.TYPE_PHONE,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE |
+                        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL |
+                        WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
                 PixelFormat.TRANSLUCENT
         );
 
         params.gravity = Gravity.TOP | Gravity.LEFT;
         params.x = 100; params.y = 100;
+
         windowManager.addView(overlayView, params);
         isOverlayVisible = true;
     }
