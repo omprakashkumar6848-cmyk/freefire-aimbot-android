@@ -3,7 +3,13 @@ package com.example.freefireaimbot;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.IBinder;
+import android.os.SystemClock;
 import android.util.Log;
+import android.view.InputDevice;
+import android.view.InputEvent;
+import android.view.MotionEvent;
+
+import java.lang.reflect.Method;
 
 import rikka.shizuku.Shizuku;
 import rikka.shizuku.SystemServiceHelper;
@@ -57,48 +63,24 @@ public class ShizukuHelper {
                 if (callback != null) {
                     callback.onShizukuReady();
                 }
-            } else {
-                Log.w(TAG, "Shizuku is installed but not running yet. Waiting for binder...");
             }
-        } catch (PackageManager.NameNotFoundException e) {
-            Log.w(TAG, "Shizuku is not installed");
-            if (callback != null) {
-                callback.onShizukuError("Shizuku is not installed. Please install the Shizuku app.");
-            }
+        } catch (Exception e) {
+            Log.w(TAG, "Shizuku is not installed or running");
         }
     }
 
     private void checkPermissions() {
         if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
             isPermissionGranted = true;
-            Log.d(TAG, "Shizuku permission already granted");
             if (callback != null) {
                 callback.onShizukuPermissionGranted();
             }
-        } else {
-            Log.d(TAG, "Shizuku permission not granted");
         }
     }
 
     public void requestPermission() {
-        if (!isShizukuAvailable) {
-            if (callback != null) {
-                callback.onShizukuError("Shizuku is not available");
-            }
-            return;
-        }
-
-        if (isPermissionGranted) {
-            if (callback != null) {
-                callback.onShizukuPermissionGranted();
-            }
-            return;
-        }
-
-        if (Shizuku.shouldShowRequestPermissionRationale()) {
-            Log.d(TAG, "Should show permission rationale");
-        }
-
+        if (!isShizukuAvailable) return;
+        if (isPermissionGranted) return;
         Shizuku.requestPermission(SHIZUKU_REQUEST_CODE);
     }
 
@@ -112,12 +94,9 @@ public class ShizukuHelper {
 
     public void executeCommand(String command, CommandCallback commandCallback) {
         if (!hasPermission()) {
-            if (commandCallback != null) {
-                commandCallback.onError("Shizuku permission not granted");
-            }
+            if (commandCallback != null) commandCallback.onError("No Permission");
             return;
         }
-
         try {
             java.lang.reflect.Method newProcessMethod = rikka.shizuku.Shizuku.class.getDeclaredMethod("newProcess", String[].class, String[].class, String.class);
             newProcessMethod.setAccessible(true);
@@ -126,26 +105,62 @@ public class ShizukuHelper {
             new Thread(() -> {
                 try {
                     process.waitFor();
-                    int exitCode = process.exitValue();
-                    
-                    if (commandCallback != null) {
-                        if (exitCode == 0) {
-                            commandCallback.onSuccess("Command executed successfully");
-                        } else {
-                            commandCallback.onError("Command failed with code: " + exitCode);
-                        }
-                    }
-                } catch (InterruptedException e) {
-                    if (commandCallback != null) {
-                        commandCallback.onError("Command interrupted: " + e.getMessage());
-                    }
-                }
+                } catch (InterruptedException e) {}
             }).start();
-        } catch (Exception e) {
-            Log.e(TAG, "Error executing command with Shizuku", e);
-            if (commandCallback != null) {
-                commandCallback.onError("Error executing command: " + e.getMessage());
+        } catch (Exception e) {}
+    }
+
+    // InputManager Touch Injection
+    public void injectSwipe(float fromX, float fromY, float toX, float toY, long duration) {
+        if (!hasPermission()) return;
+        
+        try {
+            IBinder inputBinder = SystemServiceHelper.getSystemService(Context.INPUT_SERVICE);
+            if (inputBinder == null) return;
+
+            Class<?> iInputManagerStubClass = Class.forName("android.hardware.input.IInputManager$Stub");
+            Object inputManager = iInputManagerStubClass.getMethod("asInterface", IBinder.class).invoke(null, inputBinder);
+
+            Method injectInputEventMethod = inputManager.getClass().getMethod("injectInputEvent", InputEvent.class, int.class);
+            
+            long downTime = SystemClock.uptimeMillis();
+            long eventTime = SystemClock.uptimeMillis();
+            
+            MotionEvent.PointerProperties[] properties = new MotionEvent.PointerProperties[1];
+            properties[0] = new MotionEvent.PointerProperties();
+            properties[0].id = 0;
+            properties[0].toolType = MotionEvent.TOOL_TYPE_FINGER;
+
+            MotionEvent.PointerCoords[] coords = new MotionEvent.PointerCoords[1];
+            coords[0] = new MotionEvent.PointerCoords();
+            
+            // ACTION_DOWN
+            coords[0].x = fromX;
+            coords[0].y = fromY;
+            MotionEvent event = MotionEvent.obtain(downTime, eventTime, MotionEvent.ACTION_DOWN, 1, properties, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0);
+            injectInputEventMethod.invoke(inputManager, event, 0);
+            event.recycle();
+
+            // ACTION_MOVE
+            int steps = 10;
+            for (int i = 1; i <= steps; i++) {
+                eventTime = SystemClock.uptimeMillis();
+                coords[0].x = fromX + (toX - fromX) * i / steps;
+                coords[0].y = fromY + (toY - fromY) * i / steps;
+                event = MotionEvent.obtain(downTime, eventTime, MotionEvent.ACTION_MOVE, 1, properties, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0);
+                injectInputEventMethod.invoke(inputManager, event, 0);
+                event.recycle();
+                try { Thread.sleep(duration / steps); } catch (InterruptedException e) {}
             }
+
+            // ACTION_UP
+            eventTime = SystemClock.uptimeMillis();
+            event = MotionEvent.obtain(downTime, eventTime, MotionEvent.ACTION_UP, 1, properties, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0);
+            injectInputEventMethod.invoke(inputManager, event, 0);
+            event.recycle();
+
+        } catch (Exception e) {
+            Log.e(TAG, "InputManager inject failed", e);
         }
     }
 
@@ -154,99 +169,37 @@ public class ShizukuHelper {
         void onError(String error);
     }
 
-    public IBinder getSystemService(String serviceName) {
-        if (!hasPermission()) {
-            Log.w(TAG, "No Shizuku permission for system service access");
-            return null;
+    private final Shizuku.OnRequestPermissionResultListener requestPermissionResultListener = (requestCode, grantResult) -> {
+        if (requestCode == SHIZUKU_REQUEST_CODE) {
+            if (grantResult == PackageManager.PERMISSION_GRANTED) {
+                isPermissionGranted = true;
+                if (callback != null) callback.onShizukuPermissionGranted();
+            } else {
+                isPermissionGranted = false;
+                if (callback != null) callback.onShizukuPermissionDenied();
+            }
         }
-        try {
-            return SystemServiceHelper.getSystemService(serviceName);
-        } catch (Exception e) {
-            Log.e(TAG, "Error getting system service: " + serviceName, e);
-            return null;
-        }
-    }
+    };
 
-    // --- YEH METHODS WAPAS ADD KIYE HAIN (PrivilegedOperations ke liye) ---
-    public void enableAccessibilityService(String packageName, CommandCallback callback) {
-        String command = "settings put secure enabled_accessibility_services " + packageName;
-        executeCommand(command, callback);
-    }
+    private final Shizuku.OnBinderReceivedListener binderReceivedListener = () -> {
+        isShizukuAvailable = true;
+        checkPermissions();
+        if (callback != null) callback.onShizukuReady();
+    };
 
-    public void grantPermission(String packageName, String permission, CommandCallback callback) {
-        String command = "pm grant " + packageName + " " + permission;
-        executeCommand(command, callback);
-    }
-
-    public void setSystemProperty(String key, String value, CommandCallback callback) {
-        String command = "setprop " + key + " " + value;
-        executeCommand(command, callback);
-    }
-
-    public void killProcess(String packageName, CommandCallback callback) {
-        String command = "am force-stop " + packageName;
-        executeCommand(command, callback);
-    }
-    // ----------------------------------------------------------------------
-
-    private final Shizuku.OnRequestPermissionResultListener requestPermissionResultListener =
-            new Shizuku.OnRequestPermissionResultListener() {
-                @Override
-                public void onRequestPermissionResult(int requestCode, int grantResult) {
-                    if (requestCode == SHIZUKU_REQUEST_CODE) {
-                        if (grantResult == PackageManager.PERMISSION_GRANTED) {
-                            isPermissionGranted = true;
-                            Log.d(TAG, "Shizuku permission granted");
-                            if (callback != null) {
-                                callback.onShizukuPermissionGranted();
-                            }
-                        } else {
-                            isPermissionGranted = false;
-                            Log.d(TAG, "Shizuku permission denied");
-                            if (callback != null) {
-                                callback.onShizukuPermissionDenied();
-                            }
-                        }
-                    }
-                }
-            };
-
-    private final Shizuku.OnBinderReceivedListener binderReceivedListener =
-            new Shizuku.OnBinderReceivedListener() {
-                @Override
-                public void onBinderReceived() {
-                    Log.d(TAG, "Shizuku binder received");
-                    isShizukuAvailable = true;
-                    checkPermissions();
-                    if (callback != null) {
-                        callback.onShizukuReady();
-                    }
-                }
-            };
-
-    private final Shizuku.OnBinderDeadListener binderDeadListener =
-            new Shizuku.OnBinderDeadListener() {
-                @Override
-                public void onBinderDead() {
-                    Log.w(TAG, "Shizuku binder died");
-                    isShizukuAvailable = false;
-                    isPermissionGranted = false;
-                    if (callback != null) {
-                        callback.onShizukuError("Connection to Shizuku lost");
-                    }
-                }
-            };
+    private final Shizuku.OnBinderDeadListener binderDeadListener = () -> {
+        isShizukuAvailable = false;
+        isPermissionGranted = false;
+        if (callback != null) callback.onShizukuError("Connection to Shizuku lost");
+    };
 
     public void cleanup() {
         Shizuku.removeRequestPermissionResultListener(requestPermissionResultListener);
         Shizuku.removeBinderReceivedListener(binderReceivedListener);
         Shizuku.removeBinderDeadListener(binderDeadListener);
-
         isShizukuAvailable = false;
         isPermissionGranted = false;
         context = null;
         callback = null;
-
-        Log.d(TAG, "ShizukuHelper cleaned up");
     }
 }
