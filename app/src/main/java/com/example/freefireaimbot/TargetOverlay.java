@@ -161,24 +161,14 @@ public class TargetOverlay extends View {
         float dx = headX - screenCenterX;
         float dy = headY - screenCenterY;
 
-        // Bada swipe test karne ke liye speedFactor 10.0f aur duration 200ms
-        float speedFactor = 10.0f; 
+        float speedFactor = 1.0f; 
         float swipeX = screenCenterX + (dx * speedFactor);
         float swipeY = screenCenterY + (dy * speedFactor);
 
-        String command = String.format("input swipe %d %d %d %d 200", 
-                (int)screenCenterX, (int)screenCenterY, (int)swipeX, (int)swipeY);
+        Toast.makeText(getContext(), "Injecting Touch...", Toast.LENGTH_SHORT).show();
         
-        Toast.makeText(getContext(), "Shooting: " + command, Toast.LENGTH_SHORT).show();
-        
-        ShizukuHelper.getInstance().executeCommand(command, new ShizukuHelper.CommandCallback() {
-            @Override
-            public void onSuccess(String result) {}
-
-            @Override
-            public void onError(String error) {
-                Toast.makeText(getContext(), "Shizuku Error: " + error, Toast.LENGTH_SHORT).show();
-            }
-        });
+        new Thread(() -> {
+            ShizukuHelper.getInstance().injectSwipe(screenCenterX, screenCenterY, swipeX, swipeY, 100);
+        }).start();
     }
 }
