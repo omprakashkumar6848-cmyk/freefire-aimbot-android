@@ -130,6 +130,13 @@ public class ShizukuHelper {
             rikka.shizuku.ShizukuRemoteProcess process = rikka.shizuku.Shizuku.newProcess(new String[]{"sh", "-c", command}, null, null);
             
             new Thread(() -> {
+                        try {
+            // Reflection use karke private method access kar rahe hain
+            java.lang.reflect.Method newProcessMethod = rikka.shizuku.Shizuku.class.getDeclaredMethod("newProcess", String[].class, String[].class, String.class);
+            newProcessMethod.setAccessible(true);
+            rikka.shizuku.ShizukuRemoteProcess process = (rikka.shizuku.ShizukuRemoteProcess) newProcessMethod.invoke(null, new String[]{"sh", "-c", command}, null, null);
+            
+            new Thread(() -> {
                 try {
                     process.waitFor();
                     int exitCode = process.exitValue();
