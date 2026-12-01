@@ -20,7 +20,7 @@ public class TargetOverlay extends View {
     private Paint textPaint;
     private List<AimbotManager.DetectedObject> targets;
     private boolean showTargets = true;
-    private boolean showCrosshair = true;
+    private boolean showCrosshair = false;
 
     private WindowManager windowManager;
     private WindowManager.LayoutParams layoutParams;
