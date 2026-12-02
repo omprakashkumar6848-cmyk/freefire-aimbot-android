@@ -168,7 +168,7 @@ public class TargetOverlay extends View {
         Toast.makeText(getContext(), "Injecting Touch...", Toast.LENGTH_SHORT).show();
         
                 new Thread(() -> {
-            ShizukuHelper.getInstance().injectSwipeSendevent(screenCenterX, screenCenterY, swipeX, swipeY);
+            ShizukuHelper.getInstance().injectSwipeSendevent(screenCenterX, screenCenterY, swipeX, swipeY, null);
         }).start();
     }
 }
