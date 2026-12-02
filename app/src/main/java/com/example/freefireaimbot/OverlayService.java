@@ -75,18 +75,19 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
         overlayView.addView(aimBtn);
 
         Button dragBtn = new Button(this);
-        dragBtn.setText("DRAG SHOT");
+        dragBtn.setText("TEST TOUCH");
         dragBtn.setOnClickListener(v -> {
-            DisplayMetrics metrics = getResources().getDisplayMetrics();
-            float centerX = metrics.widthPixels / 2f;
-            float centerY = metrics.heightPixels / 2f;
-            
-            // Swipe up by 150 pixels for headshot drag
-            ShizukuHelper.getInstance().injectSwipeSendevent(
-                centerX, centerY, 
-                centerX, centerY - 150
-            );
-            Toast.makeText(this, "Drag Shot Executed", Toast.LENGTH_SHORT).show();
+            ShizukuHelper.getInstance().injectSwipeSendevent(0, 0, 0, 0, new ShizukuHelper.CommandCallback() {
+                @Override
+                public void onSuccess(String result) {
+                    Toast.makeText(OverlayService.this, "Touch Injected Successfully", Toast.LENGTH_SHORT).show();
+                }
+
+                @Override
+                public void onError(String error) {
+                    Toast.makeText(OverlayService.this, "Touch Failed: " + error, Toast.LENGTH_SHORT).show();
+                }
+            });
         });
         overlayView.addView(dragBtn);
 
@@ -107,7 +108,8 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
                 PixelFormat.TRANSLUCENT
         );
 
-        params.gravity = Gravity.TOP | Gravity.LEFT;
+        // Right side alignment
+        params.gravity = Gravity.TOP | Gravity.RIGHT;
         params.x = 100;
         params.y = 100;
 
@@ -140,7 +142,6 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
 
     @Override
     public void onError(String error) {
-        // Handle error
     }
 
     @Override
