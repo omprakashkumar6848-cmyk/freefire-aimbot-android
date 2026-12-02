@@ -134,51 +134,24 @@ public class ShizukuHelper {
     public void injectSwipeSendevent(float fromX, float fromY, float toX, float toY) {
         if (!hasPermission()) return;
 
-        DisplayMetrics metrics = new DisplayMetrics();
-        WindowManager wm = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
-        wm.getDefaultDisplay().getMetrics(metrics);
-        int screenW = metrics.widthPixels;
-        int screenH = metrics.heightPixels;
+        int x1 = (int) fromX;
+        int y1 = (int) fromY;
+        int x2 = (int) toX;
+        int y2 = (int) toY;
 
-        int devMaxX = 5759;
-        int devMaxY = 12895;
-
-        int devFromX = (int) (fromY * devMaxX / screenH);
-        int devFromY = (int) (fromX * devMaxY / screenW);
-        int devToX = (int) (toY * devMaxX / screenH);
-        int devToY = (int) (toX * devMaxY / screenW);
-
-        StringBuilder sb = new StringBuilder();
+        String command = "input swipe " + x1 + " " + y1 + " " + x2 + " " + y2 + " 50";
         
-        sb.append("sendevent /dev/input/event5 3 47 0; "); 
-        sb.append("sendevent /dev/input/event5 3 57 1234; "); 
-        sb.append("sendevent /dev/input/event5 1 330 1; "); 
-        sb.append("sendevent /dev/input/event5 1 325 1; "); 
-        sb.append("sendevent /dev/input/event5 3 53 ").append(devFromX).append("; "); 
-        sb.append("sendevent /dev/input/event5 3 54 ").append(devFromY).append("; "); 
-        sb.append("sendevent /dev/input/event5 3 0 ").append(devFromX).append("; "); 
-        sb.append("sendevent /dev/input/event5 3 1 ").append(devFromY).append("; "); 
-        sb.append("sendevent /dev/input/event5 0 0 0; "); 
+        executeCommand(command, new CommandCallback() {
+            @Override
+            public void onSuccess(String result) {
+                Log.d(TAG, "input swipe executed successfully");
+            }
 
-        int steps = 5;
-        for (int i = 1; i <= steps; i++) {
-            int stepX = devFromX + ((devToX - devFromX) * i / steps);
-            int stepY = devFromY + ((devToY - devFromY) * i / steps);
-            
-            sb.append("sendevent /dev/input/event5 3 53 ").append(stepX).append("; ");
-            sb.append("sendevent /dev/input/event5 3 54 ").append(stepY).append("; ");
-            sb.append("sendevent /dev/input/event5 3 0 ").append(stepX).append("; ");
-            sb.append("sendevent /dev/input/event5 3 1 ").append(stepY).append("; ");
-            sb.append("sendevent /dev/input/event5 0 0 0; ");
-            sb.append("sleep 0.01; ");
-        }
-
-        sb.append("sendevent /dev/input/event5 3 57 -1; "); 
-        sb.append("sendevent /dev/input/event5 1 330 0; "); 
-        sb.append("sendevent /dev/input/event5 1 325 0; "); 
-        sb.append("sendevent /dev/input/event5 0 0 0; "); 
-
-        executeCommand(sb.toString(), null);
+            @Override
+            public void onError(String error) {
+                Log.e(TAG, "input swipe failed: " + error);
+            }
+        });
     }
 
     public void dumpTouchEvents() {
