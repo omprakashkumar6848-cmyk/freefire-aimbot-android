@@ -131,7 +131,7 @@ public class ShizukuHelper {
         }
     }
 
-    public void injectSwipeSendevent(float fromX, float fromY, float toX, float toY, CommandCallback callback) {
+        public void injectSwipeSendevent(float fromX, float fromY, float toX, float toY, CommandCallback callback) {
         if (!hasPermission()) {
             if (callback != null) callback.onError("Shizuku Permission Denied");
             return;
@@ -143,24 +143,24 @@ public class ShizukuHelper {
 
         StringBuilder sb = new StringBuilder();
         
-        sb.append("sendevent /dev/input/event5 3 47 0; "); 
-        sb.append("sendevent /dev/input/event5 3 57 1234; "); 
-        sb.append("sendevent /dev/input/event5 1 330 1; "); 
-        sb.append("sendevent /dev/input/event5 1 325 1; "); 
-        sb.append("sendevent /dev/input/event5 3 53 ").append(devX).append("; "); 
-        sb.append("sendevent /dev/input/event5 3 54 ").append(devY).append("; "); 
-        sb.append("sendevent /dev/input/event5 0 0 0; "); 
+        // Absolute path for sendevent
+        sb.append("/system/bin/sendevent /dev/input/event5 3 47 0; "); 
+        sb.append("/system/bin/sendevent /dev/input/event5 3 57 1234; "); 
+        sb.append("/system/bin/sendevent /dev/input/event5 1 330 1; "); 
+        sb.append("/system/bin/sendevent /dev/input/event5 1 325 1; "); 
+        sb.append("/system/bin/sendevent /dev/input/event5 3 53 ").append(devX).append("; "); 
+        sb.append("/system/bin/sendevent /dev/input/event5 3 54 ").append(devY).append("; "); 
+        sb.append("/system/bin/sendevent /dev/input/event5 0 0 0; "); 
 
-        sb.append("sleep 0.1; ");
+        sb.append("/system/bin/sleep 0.1; ");
 
-        sb.append("sendevent /dev/input/event5 3 57 -1; "); 
-        sb.append("sendevent /dev/input/event5 1 330 0; "); 
-        sb.append("sendevent /dev/input/event5 1 325 0; "); 
-        sb.append("sendevent /dev/input/event5 0 0 0; "); 
+        sb.append("/system/bin/sendevent /dev/input/event5 3 57 -1; "); 
+        sb.append("/system/bin/sendevent /dev/input/event5 1 330 0; "); 
+        sb.append("/system/bin/sendevent /dev/input/event5 1 325 0; "); 
+        sb.append("/system/bin/sendevent /dev/input/event5 0 0 0; "); 
 
         executeCommand(sb.toString(), callback);
     }
-
     public void dumpTouchEvents() {
         if (!hasPermission()) return;
         executeCommand("getevent -pl > /sdcard/touch_events.txt", null);
