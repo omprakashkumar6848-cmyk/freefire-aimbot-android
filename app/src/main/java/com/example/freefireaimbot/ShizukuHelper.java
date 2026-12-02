@@ -14,6 +14,7 @@ import android.view.WindowManager;
 import java.lang.reflect.Method;
 
 import rikka.shizuku.Shizuku;
+import rikka.shizuku.ShizukuBinderWrapper;
 import rikka.shizuku.SystemServiceHelper;
 
 public class ShizukuHelper {
@@ -131,36 +132,47 @@ public class ShizukuHelper {
         }
     }
 
-        public void injectSwipeSendevent(float fromX, float fromY, float toX, float toY, CommandCallback callback) {
+    // YEH NAYA TARIKA HAI (InputManager via Shizuku)
+    public void injectSwipeSendevent(float fromX, float fromY, float toX, float toY, CommandCallback callback) {
         if (!hasPermission()) {
             if (callback != null) callback.onError("Shizuku Permission Denied");
             return;
         }
 
-        // Center of the screen (Test Tap)
-        int devX = 5759 / 2;
-        int devY = 12895 / 2;
+        try {
+            IBinder inputBinder = SystemServiceHelper.getSystemService("input");
+            Object inputManager = Class.forName("android.hardware.input.IInputManager$Stub")
+                    .getMethod("asInterface", IBinder.class)
+                    .invoke(null, new ShizukuBinderWrapper(inputBinder));
 
-        StringBuilder sb = new StringBuilder();
-        
-        // Absolute path for sendevent
-        sb.append("/system/bin/sendevent /dev/input/event5 3 47 0; "); 
-        sb.append("/system/bin/sendevent /dev/input/event5 3 57 1234; "); 
-        sb.append("/system/bin/sendevent /dev/input/event5 1 330 1; "); 
-        sb.append("/system/bin/sendevent /dev/input/event5 1 325 1; "); 
-        sb.append("/system/bin/sendevent /dev/input/event5 3 53 ").append(devX).append("; "); 
-        sb.append("/system/bin/sendevent /dev/input/event5 3 54 ").append(devY).append("; "); 
-        sb.append("/system/bin/sendevent /dev/input/event5 0 0 0; "); 
+            Method injectMethod = inputManager.getClass().getMethod("injectInputEvent", InputEvent.class, int.class);
 
-        sb.append("/system/bin/sleep 0.1; ");
+            // 0 = INJECT_INPUT_EVENT_MODE_ASYNC
+            long downTime = SystemClock.uptimeMillis();
+            long eventTime = SystemClock.uptimeMillis();
 
-        sb.append("/system/bin/sendevent /dev/input/event5 3 57 -1; "); 
-        sb.append("/system/bin/sendevent /dev/input/event5 1 330 0; "); 
-        sb.append("/system/bin/sendevent /dev/input/event5 1 325 0; "); 
-        sb.append("/system/bin/sendevent /dev/input/event5 0 0 0; "); 
+            // DOWN
+            MotionEvent downEvent = MotionEvent.obtain(downTime, eventTime, MotionEvent.ACTION_DOWN, fromX, fromY, 0);
+            injectMethod.invoke(inputManager, downEvent, 0);
 
-        executeCommand(sb.toString(), callback);
+            // MOVE
+            eventTime = SystemClock.uptimeMillis();
+            MotionEvent moveEvent = MotionEvent.obtain(downTime, eventTime, MotionEvent.ACTION_MOVE, toX, toY, 0);
+            injectMethod.invoke(inputManager, moveEvent, 0);
+
+            // UP
+            eventTime = SystemClock.uptimeMillis();
+            MotionEvent upEvent = MotionEvent.obtain(downTime, eventTime, MotionEvent.ACTION_UP, toX, toY, 0);
+            injectMethod.invoke(inputManager, upEvent, 0);
+
+            if (callback != null) callback.onSuccess("Injected via InputManager");
+
+        } catch (Exception e) {
+            Log.e(TAG, "InputManager injection failed", e);
+            if (callback != null) callback.onError(e.getMessage());
+        }
     }
+
     public void dumpTouchEvents() {
         if (!hasPermission()) return;
         executeCommand("getevent -pl > /sdcard/touch_events.txt", null);
