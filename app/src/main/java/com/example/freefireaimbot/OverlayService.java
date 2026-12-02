@@ -8,7 +8,9 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.WindowManager;
@@ -40,13 +42,16 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
 
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
         
+        // 1. Initialize Shizuku FIRST
+        ShizukuHelper.getInstance().initialize(this, null);
+        
+        // 2. Initialize AimbotManager
         aimbotManager = AimbotManager.getInstance();
         aimbotManager.initialize(this, this);
 
+        // 3. Create UI and TargetOverlay
         createOverlayView();
-        
         targetOverlay = new TargetOverlay(this);
-        ShizukuHelper.getInstance().initialize(this, null);
     }
 
     private void createNotificationChannel() {
@@ -80,12 +85,18 @@ public class OverlayService extends Service implements AimbotManager.AimbotCallb
             ShizukuHelper.getInstance().injectSwipeSendevent(0, 0, 0, 0, new ShizukuHelper.CommandCallback() {
                 @Override
                 public void onSuccess(String result) {
-                    Toast.makeText(OverlayService.this, "Touch Injected Successfully", Toast.LENGTH_SHORT).show();
+                    // Fix: Show Toast on Main Thread
+                    new Handler(Looper.getMainLooper()).post(() -> 
+                        Toast.makeText(OverlayService.this, "Touch Success", Toast.LENGTH_SHORT).show()
+                    );
                 }
 
                 @Override
                 public void onError(String error) {
-                    Toast.makeText(OverlayService.this, "Touch Failed: " + error, Toast.LENGTH_SHORT).show();
+                    // Fix: Show Toast on Main Thread
+                    new Handler(Looper.getMainLooper()).post(() -> 
+                        Toast.makeText(OverlayService.this, "Touch Failed: " + error, Toast.LENGTH_SHORT).show()
+                    );
                 }
             });
         });
