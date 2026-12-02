@@ -131,27 +131,34 @@ public class ShizukuHelper {
         }
     }
 
-    public void injectSwipeSendevent(float fromX, float fromY, float toX, float toY) {
-        if (!hasPermission()) return;
+    public void injectSwipeSendevent(float fromX, float fromY, float toX, float toY, CommandCallback callback) {
+        if (!hasPermission()) {
+            if (callback != null) callback.onError("Shizuku Permission Denied");
+            return;
+        }
 
-        int x1 = (int) fromX;
-        int y1 = (int) fromY;
-        int x2 = (int) toX;
-        int y2 = (int) toY;
+        // Center of the screen (Test Tap)
+        int devX = 5759 / 2;
+        int devY = 12895 / 2;
 
-        String command = "input swipe " + x1 + " " + y1 + " " + x2 + " " + y2 + " 50";
+        StringBuilder sb = new StringBuilder();
         
-        executeCommand(command, new CommandCallback() {
-            @Override
-            public void onSuccess(String result) {
-                Log.d(TAG, "input swipe executed successfully");
-            }
+        sb.append("sendevent /dev/input/event5 3 47 0; "); 
+        sb.append("sendevent /dev/input/event5 3 57 1234; "); 
+        sb.append("sendevent /dev/input/event5 1 330 1; "); 
+        sb.append("sendevent /dev/input/event5 1 325 1; "); 
+        sb.append("sendevent /dev/input/event5 3 53 ").append(devX).append("; "); 
+        sb.append("sendevent /dev/input/event5 3 54 ").append(devY).append("; "); 
+        sb.append("sendevent /dev/input/event5 0 0 0; "); 
 
-            @Override
-            public void onError(String error) {
-                Log.e(TAG, "input swipe failed: " + error);
-            }
-        });
+        sb.append("sleep 0.1; ");
+
+        sb.append("sendevent /dev/input/event5 3 57 -1; "); 
+        sb.append("sendevent /dev/input/event5 1 330 0; "); 
+        sb.append("sendevent /dev/input/event5 1 325 0; "); 
+        sb.append("sendevent /dev/input/event5 0 0 0; "); 
+
+        executeCommand(sb.toString(), callback);
     }
 
     public void dumpTouchEvents() {
